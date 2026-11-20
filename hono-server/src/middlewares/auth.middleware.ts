@@ -1,11 +1,13 @@
 import type { Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { verifyAccessToken } from '../integrations/auth0/auth0.verifier.js';
+import { usersService } from '../modules/users/users.service.js';
 import {
   AUTHORIZATION_HEADER,
   BEARER_PREFIX,
 } from '../integrations/auth0/auth0.constants.js';
 import type { AuthenticatedUser } from '../integrations/auth0/auth0.types.js';
+import type { CurrentUserContext } from '../modules/users/users.types.js';
 import { AppError } from '../common/utils/app-error.util.js';
 import { HTTP_STATUS } from '../common/constants/http-status.constants.js';
 import { ErrorCode } from '../common/enums/error-code.enum.js';
@@ -13,6 +15,7 @@ import { logger } from '../services/logger.service.js';
 
 export interface AuthVariables {
   auth?: AuthenticatedUser;
+  currentUser?: CurrentUserContext;
 }
 
 /**
@@ -50,6 +53,8 @@ export function extractBearerToken(c: Context): string | null {
  * 1. Extracts Bearer token
  * 2. Cryptographically verifies token against Auth0 JWKS
  * 3. Populates c.set('auth', user)
+ * 4. Synchronizes/retrieves application user record via usersService
+ * 5. Populates c.set('currentUser', currentUser)
  */
 export const authenticate = createMiddleware<{
   Variables: AuthVariables;
@@ -67,13 +72,17 @@ export const authenticate = createMiddleware<{
   const { user } = await verifyAccessToken(token);
   c.set('auth', user);
 
-  logger.debug({ sub: user.sub }, 'User successfully authenticated via Bearer token');
+  // Synchronize application user and resolve roles/permissions
+  const currentUser = await usersService.syncAuth0User(user);
+  c.set('currentUser', currentUser);
+
+  logger.debug({ sub: user.sub, userId: currentUser.id }, 'User successfully authenticated and synchronized');
   await next();
 });
 
 /**
  * Optional authentication middleware:
- * Populates c.set('auth', user) if a valid Bearer token is provided.
+ * Populates c.set('auth', user) and c.set('currentUser', currentUser) if a valid Bearer token is provided.
  * Does not reject requests that lack an Authorization header.
  */
 export const optionalAuthenticate = createMiddleware<{
@@ -82,8 +91,14 @@ export const optionalAuthenticate = createMiddleware<{
   const token = extractBearerToken(c);
 
   if (token) {
-    const { user } = await verifyAccessToken(token);
-    c.set('auth', user);
+    try {
+      const { user } = await verifyAccessToken(token);
+      c.set('auth', user);
+      const currentUser = await usersService.syncAuth0User(user);
+      c.set('currentUser', currentUser);
+    } catch {
+      // Optional authentication fails open without attaching identity
+    }
   }
 
   await next();
