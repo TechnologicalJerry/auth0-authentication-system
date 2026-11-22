@@ -1,5 +1,7 @@
 import type { AuthenticatedUser } from '../../integrations/auth0/auth0.types.js';
 import { usersRepository } from './users.repository.js';
+import { authCacheService } from '../../infrastructure/cache/auth-cache.service.js';
+import { auditLogsService } from '../audit-logs/audit-logs.service.js';
 import { prisma } from '../../database/prisma.client.js';
 import { SYSTEM_ROLES } from '../../common/constants/roles.constants.js';
 import { AppError } from '../../common/utils/app-error.util.js';
@@ -20,7 +22,7 @@ import type {
 export class UsersService {
   /**
    * Synchronizes authenticated Auth0 user profile into local PostgreSQL database (JIT provisioning).
-   * Validates account activity state and returns the aggregated authorization context.
+   * Validates account activity state and returns the aggregated authorization context via Redis cache.
    */
   async syncAuth0User(auth0User: AuthenticatedUser): Promise<CurrentUserContext> {
     const claims = auth0User.claims;
@@ -70,24 +72,33 @@ export class UsersService {
             logger.warn({ err }, 'Failed to assign default USER role on registration');
           });
       }
+
+      await auditLogsService.log({
+        actorUserId: user.id,
+        action: 'USER_REGISTERED',
+        resource: 'user',
+        resourceId: user.id,
+        status: 'SUCCESS',
+        metadata: { email, auth0UserId: auth0User.sub },
+      });
     } else {
       // Update last login timestamp asynchronously
       void usersRepository.updateLastLogin(auth0User.sub);
     }
 
-    // Retrieve resolved user context with roles and permissions
-    const context = await usersRepository.getUserContext(auth0User.sub);
+    // Resolve context using Redis authorization cache
+    const context = await authCacheService.getUserContext(auth0User.sub);
 
     if (!context) {
       throw new AppError(
-        'Failed to resolve application user context',
-        HTTP_STATUS.INTERNAL_SERVER_ERROR,
-        ErrorCode.INTERNAL_SERVER_ERROR,
+        'User profile could not be resolved',
+        HTTP_STATUS.UNAUTHORIZED,
+        ErrorCode.USER_NOT_FOUND,
       );
     }
 
-    // Check account status gates
     if (!context.isActive) {
+      logger.warn({ userId: context.id }, 'Access rejected: user account is deactivated');
       throw new AppError(
         'Your account has been deactivated. Please contact support.',
         HTTP_STATUS.FORBIDDEN,
@@ -96,6 +107,7 @@ export class UsersService {
     }
 
     if (context.isBlocked) {
+      logger.warn({ userId: context.id }, 'Access rejected: user account is blocked');
       throw new AppError(
         'Your account has been suspended.',
         HTTP_STATUS.FORBIDDEN,
@@ -109,9 +121,11 @@ export class UsersService {
   async getProfileByAuth0Id(auth0UserId: string): Promise<UserResponseDto> {
     const user = await usersRepository.findByAuth0UserId(auth0UserId);
     if (!user) {
-      throw new AppError('User profile not found', HTTP_STATUS.NOT_FOUND, ErrorCode.USER_NOT_FOUND);
+      throw new AppError('User not found', HTTP_STATUS.NOT_FOUND, ErrorCode.USER_NOT_FOUND);
     }
-    const context = await usersRepository.getUserContext(auth0UserId);
+
+    const context = await authCacheService.getUserContext(auth0UserId);
+
     return this.mapToDto(user, context?.roles, context?.permissions);
   }
 
@@ -124,15 +138,29 @@ export class UsersService {
       throw new AppError('User not found', HTTP_STATUS.NOT_FOUND, ErrorCode.USER_NOT_FOUND);
     }
 
-    const updated = await usersRepository.update(user.id, {
-      ...(dto.firstName !== undefined && { firstName: dto.firstName }),
-      ...(dto.lastName !== undefined && { lastName: dto.lastName }),
-      ...(dto.displayName !== undefined && { displayName: dto.displayName }),
-      ...(dto.profilePicture !== undefined && { profilePicture: dto.profilePicture }),
+    const updated = await usersRepository.update(user.id, dto);
+    await authCacheService.invalidateUser(auth0UserId);
+
+    await auditLogsService.log({
+      actorUserId: user.id,
+      action: 'USER_PROFILE_UPDATED',
+      resource: 'user',
+      resourceId: user.id,
+      status: 'SUCCESS',
+      metadata: { updates: dto },
     });
 
-    const context = await usersRepository.getUserContext(auth0UserId);
+    const context = await authCacheService.getUserContext(auth0UserId);
     return this.mapToDto(updated, context?.roles, context?.permissions);
+  }
+
+  async getUsers(query: UserQueryFilter): Promise<PaginatedResult<UserResponseDto>> {
+    const result = await usersRepository.findMany(query);
+
+    return {
+      items: result.items.map((u) => this.mapToDto(u, u.roles)),
+      pagination: result.pagination,
+    };
   }
 
   async getUserById(id: string): Promise<UserResponseDto> {
@@ -140,54 +168,62 @@ export class UsersService {
     if (!user) {
       throw new AppError('User not found', HTTP_STATUS.NOT_FOUND, ErrorCode.USER_NOT_FOUND);
     }
-    const context = await usersRepository.getUserContext(user.auth0UserId);
+
+    const context = await authCacheService.getUserContext(user.auth0UserId);
+
     return this.mapToDto(user, context?.roles, context?.permissions);
   }
 
-  async updateUser(id: string, dto: AdminUpdateUserDto): Promise<UserResponseDto> {
-    const user = await usersRepository.findById(id);
-    if (!user) {
-      throw new AppError('User not found', HTTP_STATUS.NOT_FOUND, ErrorCode.USER_NOT_FOUND);
-    }
-
-    const updated = await usersRepository.update(id, {
-      ...(dto.firstName !== undefined && { firstName: dto.firstName }),
-      ...(dto.lastName !== undefined && { lastName: dto.lastName }),
-      ...(dto.displayName !== undefined && { displayName: dto.displayName }),
-      ...(dto.profilePicture !== undefined && { profilePicture: dto.profilePicture }),
-      ...(dto.isActive !== undefined && { isActive: dto.isActive }),
-      ...(dto.isBlocked !== undefined && { isBlocked: dto.isBlocked }),
-    });
-
-    const context = await usersRepository.getUserContext(user.auth0UserId);
-    return this.mapToDto(updated, context?.roles, context?.permissions);
-  }
-
-  async updateUserStatus(
+  async updateUser(
     id: string,
-    dto: UpdateUserStatusDto,
-    _actorUserId?: string,
+    dto: AdminUpdateUserDto,
+    actorUserId?: string,
   ): Promise<UserResponseDto> {
     const user = await usersRepository.findById(id);
     if (!user) {
       throw new AppError('User not found', HTTP_STATUS.NOT_FOUND, ErrorCode.USER_NOT_FOUND);
     }
 
-    const updated = await usersRepository.update(id, {
-      ...(dto.isActive !== undefined && { isActive: dto.isActive }),
-      ...(dto.isBlocked !== undefined && { isBlocked: dto.isBlocked }),
+    const updated = await usersRepository.update(id, dto);
+    await authCacheService.invalidateUser(user.auth0UserId);
+
+    await auditLogsService.log({
+      actorUserId,
+      action: 'USER_UPDATED_BY_ADMIN',
+      resource: 'user',
+      resourceId: id,
+      status: 'SUCCESS',
+      metadata: { updates: dto },
     });
 
-    const context = await usersRepository.getUserContext(user.auth0UserId);
+    const context = await authCacheService.getUserContext(user.auth0UserId);
     return this.mapToDto(updated, context?.roles, context?.permissions);
   }
 
-  async getUsers(filter: UserQueryFilter): Promise<PaginatedResult<UserResponseDto>> {
-    const result = await usersRepository.findMany(filter);
-    return {
-      data: result.data.map((u) => this.mapToDto(u)),
-      pagination: result.pagination,
-    };
+  async updateUserStatus(
+    id: string,
+    dto: UpdateUserStatusDto,
+    actorUserId?: string,
+  ): Promise<UserResponseDto> {
+    const user = await usersRepository.findById(id);
+    if (!user) {
+      throw new AppError('User not found', HTTP_STATUS.NOT_FOUND, ErrorCode.USER_NOT_FOUND);
+    }
+
+    const updated = await usersRepository.update(id, dto);
+    await authCacheService.invalidateUser(user.auth0UserId);
+
+    await auditLogsService.log({
+      actorUserId,
+      action: 'USER_STATUS_UPDATED',
+      resource: 'user',
+      resourceId: id,
+      status: 'SUCCESS',
+      metadata: { statusUpdates: dto },
+    });
+
+    const context = await authCacheService.getUserContext(user.auth0UserId);
+    return this.mapToDto(updated, context?.roles, context?.permissions);
   }
 
   private mapToDto(
