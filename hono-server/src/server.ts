@@ -2,6 +2,7 @@ import { serve, type ServerType } from '@hono/node-server';
 import { createApp } from './app.js';
 import { appConfig } from './config/app.config.js';
 import { databaseService } from './database/database.service.js';
+import { redisService } from './infrastructure/redis/redis.service.js';
 import { logger } from './services/logger.service.js';
 
 let server: ServerType | null = null;
@@ -9,13 +10,16 @@ let isShuttingDown = false;
 
 async function bootstrap(): Promise<void> {
   try {
-    // 1. Establish database connection
+    // 1. Establish PostgreSQL connection via Prisma
     await databaseService.connect();
 
-    // 2. Build Hono application instance
+    // 2. Establish Redis connection
+    await redisService.connect();
+
+    // 3. Build Hono application instance
     const app = createApp();
 
-    // 3. Start Node.js HTTP server via @hono/node-server
+    // 4. Start Node.js HTTP server via @hono/node-server
     server = serve(
       {
         fetch: app.fetch,
@@ -49,9 +53,9 @@ async function gracefulShutdown(signal: string): Promise<void> {
 
   // Set safety timeout to prevent hanging process
   const forceTimeout = setTimeout(() => {
-    logger.error('Graceful shutdown timed out after 10s, forcing exit');
+    logger.error('Graceful shutdown timed out, forcing exit');
     process.exit(1);
-  }, 10000);
+  }, appConfig.shutdown.timeoutMs);
   forceTimeout.unref();
 
   try {
@@ -66,7 +70,10 @@ async function gracefulShutdown(signal: string): Promise<void> {
       logger.info('HTTP server closed cleanly');
     }
 
-    // 2. Close database connection pool
+    // 2. Disconnect Redis client
+    await redisService.disconnect();
+
+    // 3. Close database connection pool
     await databaseService.disconnect();
     logger.info('Database disconnected cleanly');
 
