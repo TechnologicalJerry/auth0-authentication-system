@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthenticatedUser } from '../../integrations/auth0/auth0.types.js';
 import { UsersRepository } from './users.repository.js';
+import { AuthCacheService } from '../../infrastructure/cache/auth-cache.service.js';
+import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
 import { prisma } from '../../database/prisma.client.js';
 import { SYSTEM_ROLES } from '../../common/constants/roles.constants.js';
 import { AppError } from '../../common/utils/app-error.util.js';
@@ -20,11 +22,15 @@ import type {
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly usersRepository: UsersRepository) {}
+  constructor(
+    private readonly usersRepository: UsersRepository,
+    private readonly authCacheService: AuthCacheService,
+    private readonly auditLogsService: AuditLogsService,
+  ) {}
 
   /**
    * Synchronizes authenticated Auth0 user profile into local PostgreSQL database (JIT provisioning).
-   * Validates account activity state and returns the aggregated authorization context.
+   * Validates account activity state and returns the cached/resolved authorization context.
    */
   async syncAuth0User(auth0User: AuthenticatedUser): Promise<CurrentUserContext> {
     const claims = auth0User.claims;
@@ -74,13 +80,22 @@ export class UsersService {
             logger.warn({ err }, 'Failed to assign default USER role on registration');
           });
       }
+
+      await this.auditLogsService.log({
+        actorUserId: user.id,
+        action: 'USER_REGISTERED',
+        resource: 'user',
+        resourceId: user.id,
+        status: 'SUCCESS',
+        metadata: { auth0UserId: auth0User.sub, email },
+      });
     } else {
       // Update last login timestamp asynchronously
       void this.usersRepository.updateLastLogin(auth0User.sub);
     }
 
-    // Retrieve resolved user context with roles and permissions
-    const context = await this.usersRepository.getUserContext(auth0User.sub);
+    // Retrieve user context with Redis caching
+    const context = await this.authCacheService.getUserContext(auth0User.sub);
 
     if (!context) {
       throw new AppError(
@@ -116,7 +131,7 @@ export class UsersService {
       throw new AppError('User not found', HTTP_STATUS.NOT_FOUND, ErrorCode.USER_NOT_FOUND);
     }
 
-    const context = await this.usersRepository.getUserContext(auth0UserId);
+    const context = await this.authCacheService.getUserContext(auth0UserId);
     return this.mapToDto(user, context?.roles, context?.permissions);
   }
 
@@ -130,8 +145,20 @@ export class UsersService {
     }
 
     const updated = await this.usersRepository.update(user.id, dto);
-    const context = await this.usersRepository.getUserContext(auth0UserId);
 
+    // Invalidate user cache on profile update
+    await this.authCacheService.invalidateUser(auth0UserId);
+
+    await this.auditLogsService.log({
+      actorUserId: user.id,
+      action: 'USER_PROFILE_UPDATED',
+      resource: 'user',
+      resourceId: user.id,
+      status: 'SUCCESS',
+      metadata: { updates: dto },
+    });
+
+    const context = await this.authCacheService.getUserContext(auth0UserId);
     return this.mapToDto(updated, context?.roles, context?.permissions);
   }
 
@@ -150,14 +177,14 @@ export class UsersService {
       throw new AppError('User not found', HTTP_STATUS.NOT_FOUND, ErrorCode.USER_NOT_FOUND);
     }
 
-    const context = await this.usersRepository.getUserContext(user.auth0UserId);
+    const context = await this.authCacheService.getUserContext(user.auth0UserId);
     return this.mapToDto(user, context?.roles, context?.permissions);
   }
 
   async updateUser(
     id: string,
     dto: AdminUpdateUserDto,
-    _actorUserId?: string,
+    actorUserId?: string,
   ): Promise<UserResponseDto> {
     const user = await this.usersRepository.findById(id);
     if (!user) {
@@ -165,15 +192,27 @@ export class UsersService {
     }
 
     const updated = await this.usersRepository.update(id, dto);
-    const context = await this.usersRepository.getUserContext(user.auth0UserId);
 
+    // Invalidate user cache on administrative update
+    await this.authCacheService.invalidateUser(user.auth0UserId);
+
+    await this.auditLogsService.log({
+      actorUserId,
+      action: 'ADMIN_USER_UPDATED',
+      resource: 'user',
+      resourceId: id,
+      status: 'SUCCESS',
+      metadata: { updates: dto },
+    });
+
+    const context = await this.authCacheService.getUserContext(user.auth0UserId);
     return this.mapToDto(updated, context?.roles, context?.permissions);
   }
 
   async updateUserStatus(
     id: string,
     dto: UpdateUserStatusDto,
-    _actorUserId?: string,
+    actorUserId?: string,
   ): Promise<UserResponseDto> {
     const user = await this.usersRepository.findById(id);
     if (!user) {
@@ -181,8 +220,20 @@ export class UsersService {
     }
 
     const updated = await this.usersRepository.update(id, dto);
-    const context = await this.usersRepository.getUserContext(user.auth0UserId);
 
+    // Invalidate user cache on status update
+    await this.authCacheService.invalidateUser(user.auth0UserId);
+
+    await this.auditLogsService.log({
+      actorUserId,
+      action: 'USER_STATUS_UPDATED',
+      resource: 'user',
+      resourceId: id,
+      status: 'SUCCESS',
+      metadata: { isActive: dto.isActive, isBlocked: dto.isBlocked },
+    });
+
+    const context = await this.authCacheService.getUserContext(user.auth0UserId);
     return this.mapToDto(updated, context?.roles, context?.permissions);
   }
 
