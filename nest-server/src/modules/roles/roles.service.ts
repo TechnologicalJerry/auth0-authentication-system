@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { RolesRepository } from './roles.repository.js';
 import { UsersRepository } from '../users/users.repository.js';
+import { AuthCacheService } from '../../infrastructure/cache/auth-cache.service.js';
+import { AuditLogsService } from '../audit-logs/audit-logs.service.js';
 import { AppError } from '../../common/utils/app-error.util.js';
 import { HTTP_STATUS } from '../../common/constants/http-status.constants.js';
 import { ErrorCode } from '../../common/enums/error-code.enum.js';
@@ -18,6 +20,8 @@ export class RolesService {
   constructor(
     private readonly rolesRepository: RolesRepository,
     private readonly usersRepository: UsersRepository,
+    private readonly authCacheService: AuthCacheService,
+    private readonly auditLogsService: AuditLogsService,
   ) {}
 
   async getRoles(): Promise<RoleResponseDto[]> {
@@ -71,6 +75,15 @@ export class RolesService {
       permissionIds: dto.permissionIds,
     });
 
+    await this.auditLogsService.log({
+      actorUserId,
+      action: 'ROLE_CREATED',
+      resource: 'role',
+      resourceId: created.id,
+      status: 'SUCCESS',
+      metadata: { name: dto.name, description: dto.description },
+    });
+
     logger.info(
       { actorUserId, roleId: created.id, name: dto.name },
       'Role created successfully',
@@ -110,6 +123,18 @@ export class RolesService {
       ...(dto.isActive !== undefined && { isActive: dto.isActive }),
     });
 
+    // Invalidate caches for all users since role metadata changed
+    await this.authCacheService.invalidateAll();
+
+    await this.auditLogsService.log({
+      actorUserId,
+      action: 'ROLE_UPDATED',
+      resource: 'role',
+      resourceId: id,
+      status: 'SUCCESS',
+      metadata: { updates: dto },
+    });
+
     logger.info(
       { actorUserId, roleId: id, updates: dto },
       'Role updated successfully',
@@ -141,6 +166,16 @@ export class RolesService {
     }
 
     await this.rolesRepository.delete(id);
+    await this.authCacheService.invalidateAll();
+
+    await this.auditLogsService.log({
+      actorUserId,
+      action: 'ROLE_DELETED',
+      resource: 'role',
+      resourceId: id,
+      status: 'SUCCESS',
+      metadata: { roleName: role.name },
+    });
 
     logger.info(
       { actorUserId, roleId: id, roleName: role.name },
@@ -183,6 +218,18 @@ export class RolesService {
     }
 
     const assignment = await this.rolesRepository.assignRoleToUser(userId, roleId);
+
+    // Invalidate user cache on role assignment
+    await this.authCacheService.invalidateUser(user.auth0UserId);
+
+    await this.auditLogsService.log({
+      actorUserId,
+      action: 'USER_ROLE_ASSIGNED',
+      resource: 'user_role',
+      resourceId: userId,
+      status: 'SUCCESS',
+      metadata: { roleId, roleName: role.name },
+    });
 
     logger.info(
       { actorUserId, userId, roleId, roleName: role.name },
@@ -231,6 +278,18 @@ export class RolesService {
     }
 
     await this.rolesRepository.removeRoleFromUser(userId, roleId);
+
+    // Invalidate user cache on role revocation
+    await this.authCacheService.invalidateUser(user.auth0UserId);
+
+    await this.auditLogsService.log({
+      actorUserId,
+      action: 'USER_ROLE_REVOKED',
+      resource: 'user_role',
+      resourceId: userId,
+      status: 'SUCCESS',
+      metadata: { roleId, roleName: role.name },
+    });
 
     logger.info(
       { actorUserId, userId, roleId, roleName: role.name },
