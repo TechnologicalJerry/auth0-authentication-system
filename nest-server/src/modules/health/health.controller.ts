@@ -27,4 +27,10 @@ export class HealthController {
       : HttpStatus.SERVICE_UNAVAILABLE;
     return res.status(statusCode).json(readiness);
   }
+
+  @Get('health/dependencies')
+  async getDependencies() {
+    const dependencies = await this.healthService.getDependencies();
+    return formatSuccessResponse(dependencies, 'Dependency status evaluated', HTTP_STATUS.OK);
+  }
 }
