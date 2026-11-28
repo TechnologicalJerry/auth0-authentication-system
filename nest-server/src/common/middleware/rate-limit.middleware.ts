@@ -4,6 +4,7 @@ import { REDIS_KEYS } from '../../infrastructure/redis/redis.constants.js';
 import { appConfig } from '../../config/app.config.js';
 import { HTTP_STATUS } from '../constants/http-status.constants.js';
 import { ErrorCode } from '../enums/error-code.enum.js';
+import { formatErrorResponse } from '../utils/response.util.js';
 import { logger } from '../../services/logger.service.js';
 
 export interface RateLimiterOptions {
@@ -44,15 +45,16 @@ export function createRateLimiter(options: RateLimiterOptions) {
         'Rate limit exceeded',
       );
 
-      res.status(HTTP_STATUS.TOO_MANY_REQUESTS).json({
-        success: false,
-        error: {
-          code: ErrorCode.RATE_LIMIT_EXCEEDED,
-          message: 'Too many requests. Please try again later.',
-          details: { retryAfterSeconds: result.retryAfterSeconds },
-        },
-        timestamp: new Date().toISOString(),
-      });
+      const payload = formatErrorResponse(
+        'Too many requests. Please try again later.',
+        HTTP_STATUS.TOO_MANY_REQUESTS,
+        ErrorCode.RATE_LIMIT_EXCEEDED,
+        { retryAfterSeconds: result.retryAfterSeconds },
+        req.originalUrl,
+        req.requestId || (req.headers['x-request-id'] as string) || undefined,
+      );
+
+      res.status(HTTP_STATUS.TOO_MANY_REQUESTS).json(payload);
       return;
     }
 
