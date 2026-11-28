@@ -6,7 +6,25 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
     globals: true,
+    environment: 'node',
     root: './',
-    include: ['**/*.spec.ts'],
+    include: ['src/**/*.spec.ts', 'test/**/*.spec.ts'],
+    exclude: ['node_modules', 'dist', 'src/generated', '**/*.e2e-spec.ts'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'json', 'html'],
+      include: ['src/**/*.ts'],
+      exclude: [
+        'src/generated/**',
+        'src/docs/**',
+        'src/main.ts',
+        '**/*.types.ts',
+        '**/*.constants.ts',
+        '**/*.module.ts',
+        '**/*.spec.ts',
+      ],
+    },
+    testTimeout: 10000,
+    hookTimeout: 10000,
   },
 });
