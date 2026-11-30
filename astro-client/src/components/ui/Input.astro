@@ -1,0 +1,59 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+import { getInputClasses } from '@/lib/utils/ui-classes';
+
+interface Props extends HTMLAttributes<'input'> {
+  id: string;
+  name: string;
+  label?: string;
+  helperText?: string;
+  error?: string;
+  class?: string;
+}
+
+const {
+  id,
+  name,
+  label,
+  helperText,
+  error,
+  type = 'text',
+  class: className,
+  ...rest
+} = Astro.props;
+
+const inputClasses = getInputClasses(Boolean(error), className);
+const describedBy = error ? `${id}-error` : helperText ? `${id}-helper` : undefined;
+---
+
+<div class="space-y-1.5">
+  {
+    label && (
+      <label for={id} class="block text-sm font-medium text-slate-700 dark:text-slate-300">
+        {label}
+      </label>
+    )
+  }
+  <input
+    id={id}
+    name={name}
+    type={type}
+    class={inputClasses}
+    aria-invalid={error ? 'true' : undefined}
+    aria-describedby={describedBy}
+    {...rest}
+  />
+  {
+    error ? (
+      <p id={`${id}-error`} class="text-xs text-red-600 dark:text-red-400">
+        {error}
+      </p>
+    ) : (
+      helperText && (
+        <p id={`${id}-helper`} class="text-xs text-slate-500 dark:text-slate-400">
+          {helperText}
+        </p>
+      )
+    )
+  }
+</div>
