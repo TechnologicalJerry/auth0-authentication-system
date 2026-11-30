@@ -1,0 +1,39 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Container from '@/components/ui/Container.astro';
+import Card from '@/components/ui/Card.astro';
+
+interface Props {
+  title: string;
+  heading: string;
+  subheading: string;
+}
+
+const { title, heading, subheading } = Astro.props;
+---
+
+<BaseLayout title={title}>
+  <section class="flex min-h-[calc(100vh-9rem)] items-center py-12">
+    <Container class="flex justify-center">
+      <div class="w-full max-w-md space-y-6">
+        <div class="space-y-2 text-center">
+          <img
+            src="/images/auth0-shield.svg"
+            alt="Auth0 Authentication System"
+            class="mx-auto h-12 w-12"
+            width="48"
+            height="48"
+          />
+          <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            {heading}
+          </h1>
+          <p class="text-sm text-slate-600 dark:text-slate-400">{subheading}</p>
+        </div>
+
+        <Card>
+          <slot />
+        </Card>
+      </div>
+    </Container>
+  </section>
+</BaseLayout>
