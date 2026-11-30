@@ -1,0 +1,16 @@
+---
+import { getBadgeClasses } from '@/lib/utils/ui-classes';
+import type { BadgeVariant } from '@/types/ui.types';
+
+interface Props {
+  variant?: BadgeVariant;
+  class?: string;
+}
+
+const { variant = 'default', class: className } = Astro.props;
+const classes = getBadgeClasses(variant, className);
+---
+
+<span class={classes}>
+  <slot />
+</span>
