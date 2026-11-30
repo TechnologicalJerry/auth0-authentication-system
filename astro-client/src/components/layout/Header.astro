@@ -1,0 +1,64 @@
+---
+import Container from '@/components/ui/Container.astro';
+import Button from '@/components/ui/Button.astro';
+import Badge from '@/components/ui/Badge.astro';
+import { ThemeToggle } from '@/components/common/ThemeToggle';
+import { APP_ROUTES } from '@/lib/constants/routes';
+import { appConfig } from '@/lib/config/app.config';
+
+const currentPath = Astro.url.pathname;
+
+const navLinks = [
+  { label: 'Overview', href: APP_ROUTES.HOME },
+  { label: 'Dashboard', href: APP_ROUTES.DASHBOARD },
+  { label: 'Profile', href: APP_ROUTES.PROFILE },
+];
+---
+
+<header
+  class="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/85"
+>
+  <Container class="flex h-16 items-center justify-between gap-4">
+    <div class="flex items-center gap-6">
+      <a
+        href={APP_ROUTES.HOME}
+        class="flex items-center gap-2.5 text-slate-900 transition-opacity hover:opacity-90 dark:text-slate-100"
+      >
+        <img src="/images/auth0-shield.svg" alt="" class="h-8 w-8" width="32" height="32" />
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-bold tracking-tight sm:text-base">{appConfig.app.shortName}</span>
+          <Badge variant="primary" class="hidden sm:inline-flex">Phase 1</Badge>
+        </div>
+      </a>
+
+      <nav aria-label="Primary Navigation" class="hidden items-center gap-1 md:flex">
+        {
+          navLinks.map((item) => {
+            const isActive =
+              item.href === '/' ? currentPath === '/' : currentPath.startsWith(item.href);
+            return (
+              <a
+                href={item.href}
+                aria-current={isActive ? 'page' : undefined}
+                class:list={[
+                  'rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                  isActive
+                    ? 'bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-white'
+                    : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100',
+                ]}
+              >
+                {item.label}
+              </a>
+            );
+          })
+        }
+      </nav>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <ThemeToggle client:load />
+      <Button href={APP_ROUTES.LOGIN} variant="ghost" size="sm">Sign in</Button>
+      <Button href={APP_ROUTES.SIGNUP} variant="primary" size="sm">Get started</Button>
+    </div>
+  </Container>
+</header>
