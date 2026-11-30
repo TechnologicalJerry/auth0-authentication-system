@@ -1,0 +1,26 @@
+---
+import Container from '@/components/ui/Container.astro';
+import { APP_ROUTES } from '@/lib/constants/routes';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<footer class="border-t border-slate-200 bg-white py-8 dark:border-slate-800 dark:bg-slate-950">
+  <Container class="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+    <div class="space-y-1">
+      <p class="text-sm font-semibold text-slate-900 dark:text-slate-100">
+        {appConfig.app.name}
+      </p>
+      <p class="text-xs text-slate-500 dark:text-slate-400">
+        Astro Islands + React + Tailwind CSS · Phase 1 Foundation & Architecture
+      </p>
+    </div>
+
+    <nav aria-label="Footer Navigation" class="flex flex-wrap items-center gap-4 text-xs text-slate-600 dark:text-slate-400">
+      <a href={APP_ROUTES.HOME} class="hover:text-slate-900 dark:hover:text-slate-100">Overview</a>
+      <a href={APP_ROUTES.LOGIN} class="hover:text-slate-900 dark:hover:text-slate-100">Sign In</a>
+      <a href={APP_ROUTES.DASHBOARD} class="hover:text-slate-900 dark:hover:text-slate-100">Dashboard</a>
+      <a href={APP_ROUTES.FORBIDDEN} class="hover:text-slate-900 dark:hover:text-slate-100">403 Page</a>
+      <a href={APP_ROUTES.NOT_FOUND} class="hover:text-slate-900 dark:hover:text-slate-100">404 Page</a>
+    </nav>
+  </Container>
+</footer>
