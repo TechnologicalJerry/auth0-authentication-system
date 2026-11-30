@@ -1,0 +1,93 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import Card from '@/components/ui/Card.astro';
+import Input from '@/components/ui/Input.astro';
+import Button from '@/components/ui/Button.astro';
+import Badge from '@/components/ui/Badge.astro';
+import ErrorState from '@/components/common/ErrorState.astro';
+import { appConfig } from '@/lib/config/app.config';
+import { SYSTEM_ROLES } from '@/lib/constants/roles';
+---
+
+<DashboardLayout
+  title={`Profile — ${appConfig.app.name}`}
+  pageTitle="User Profile"
+  pageDescription="Placeholder view for authenticated user profile inspection and PATCH /api/v1/users/me edits."
+>
+  <ErrorState
+    title="Phase 1 Static Shell"
+    message="Profile fields are disabled in Phase 1. Live user synchronization via GET /api/v1/users/me and PATCH /api/v1/users/me will be enabled in Phase 2/3."
+  />
+
+  <div class="grid gap-6 lg:grid-cols-3">
+    <Card title="Account Identity" description="Resolved Auth0 & PostgreSQL summary">
+      <div class="space-y-4">
+        <div class="flex items-center gap-3">
+          <div
+            class="flex h-12 w-12 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300"
+          >
+            AU
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-slate-900 dark:text-white">Unauthenticated User</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">auth0|pending-session</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2 pt-1">
+          <Badge variant="default">Default Role: {SYSTEM_ROLES.USER}</Badge>
+          <Badge variant="warning">Session Inactive</Badge>
+        </div>
+      </div>
+    </Card>
+
+    <Card
+      class="lg:col-span-2"
+      title="Profile Details"
+      description="Schema validated via Zod (updateUserProfileSchema)"
+    >
+      <form class="space-y-4" onsubmit="return false;">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <Input
+            id="firstName"
+            name="firstName"
+            label="First Name"
+            placeholder="Jane"
+            disabled
+          />
+          <Input
+            id="lastName"
+            name="lastName"
+            label="Last Name"
+            placeholder="Doe"
+            disabled
+          />
+        </div>
+
+        <Input
+          id="displayName"
+          name="displayName"
+          label="Display Name"
+          placeholder="Jane Doe"
+          helperText="Displayed across workspace headers and audit views."
+          disabled
+        />
+
+        <Input
+          id="profilePicture"
+          name="profilePicture"
+          type="url"
+          label="Profile Picture URL"
+          placeholder="https://example.com/avatar.png"
+          disabled
+        />
+
+        <div class="flex justify-end pt-2">
+          <Button type="button" variant="primary" disabled>
+            Save Changes (Phase 2)
+          </Button>
+        </div>
+      </form>
+    </Card>
+  </div>
+</DashboardLayout>
