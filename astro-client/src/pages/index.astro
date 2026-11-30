@@ -1,16 +1,88 @@
 ---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Container from '@/components/ui/Container.astro';
+import Card from '@/components/ui/Card.astro';
+import Button from '@/components/ui/Button.astro';
+import Badge from '@/components/ui/Badge.astro';
+import { APP_ROUTES } from '@/lib/constants/routes';
+import { appConfig } from '@/lib/config/app.config';
+import architectureBadge from '@/assets/brand-mark.svg';
+
+const pillars = [
+  {
+    badge: 'Identity',
+    title: 'Auth0 Universal Login + PKCE',
+    description:
+      'Delegated Authorization Code Flow with PKCE via Auth0 React Islands. Zero custom password forms or localStorage token exposure.',
+  },
+  {
+    badge: 'Performance',
+    title: 'Astro Islands Architecture',
+    description:
+      'Zero-JS static Astro layout shells hydrated selectively with React components strictly where client interactivity is needed.',
+  },
+  {
+    badge: 'Authorization',
+    title: 'Unified RBAC & API Contracts',
+    description:
+      'Aligned across express-server, nest-server, fastify-server, and hono-server with 5 system roles and 13 granular permissions.',
+  },
+];
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<BaseLayout title={`${appConfig.app.name} — Astro Client`}>
+  <section class="relative overflow-hidden py-16 sm:py-24">
+    <Container>
+      <div class="mx-auto max-w-3xl space-y-6 text-center">
+        <div class="flex items-center justify-center gap-2">
+          <Badge variant="primary">Phase 1: Foundation & Architecture</Badge>
+          <Badge variant="default">Astro + React + Tailwind CSS</Badge>
+        </div>
+
+        <h1
+          class="text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl dark:text-white"
+        >
+          Enterprise Authentication Platform for Modern Web Teams
+        </h1>
+
+        <p class="mx-auto max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg dark:text-slate-400">
+          Production-ready Astro frontend foundation integrated into the{' '}
+          <code class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-sm dark:bg-slate-800">
+            auth0-authentication-system
+          </code>{' '}
+          ecosystem with strict TypeScript, Zod environment validation, and responsive light/dark UI.
+        </p>
+
+        <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <Button href={APP_ROUTES.LOGIN} variant="primary" size="lg">Sign In</Button>
+          <Button href={APP_ROUTES.SIGNUP} variant="outline" size="lg">Create Account</Button>
+          <Button href={APP_ROUTES.DASHBOARD} variant="ghost" size="lg">
+            View Dashboard Shell
+          </Button>
+        </div>
+
+        <div class="pt-4">
+          <img
+            src={architectureBadge.src}
+            alt="Architecture badge"
+            class="mx-auto h-9 opacity-80"
+            width="120"
+            height="36"
+          />
+        </div>
+      </div>
+
+      <div class="mt-16 grid gap-6 md:grid-cols-3">
+        {
+          pillars.map((pillar) => (
+            <Card title={pillar.title} description={pillar.description}>
+              <div class="pt-1">
+                <Badge variant="default">{pillar.badge}</Badge>
+              </div>
+            </Card>
+          ))
+        }
+      </div>
+    </Container>
+  </section>
+</BaseLayout>
