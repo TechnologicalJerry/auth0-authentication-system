@@ -1,0 +1,11 @@
+---
+import AuthLayout from '@/layouts/AuthLayout.astro';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<AuthLayout
+  title={`Authentication Callback — ${appConfig.app.name}`}
+  heading="Signing you in"
+  subheading="Processing your Auth0 OAuth 2.0 PKCE callback securely"
+  activeView="callback"
+/>
