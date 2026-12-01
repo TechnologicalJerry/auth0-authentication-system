@@ -2,6 +2,7 @@ export const APP_ROUTES = {
   HOME: '/',
   LOGIN: '/login',
   SIGNUP: '/signup',
+  AUTH_CALLBACK: '/auth/callback',
   DASHBOARD: '/dashboard',
   PROFILE: '/profile',
   FORBIDDEN: '/error/403',
