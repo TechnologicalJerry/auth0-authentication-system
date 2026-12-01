@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@astrojs/react": "^7.1.9",
+    "@auth0/auth0-react": "^2.31.0",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.4.14",
     "lucide-react": "^1.88.0",
