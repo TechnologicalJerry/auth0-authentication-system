@@ -1,40 +1,23 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import Sidebar from '@/components/layout/Sidebar.astro';
-import Badge from '@/components/ui/Badge.astro';
+import type { AppViewMode } from '@/components/layout/AppShell';
 
 interface Props {
   title: string;
   pageTitle: string;
   pageDescription?: string;
+  activeView?: AppViewMode;
 }
 
-const { title, pageTitle, pageDescription } = Astro.props;
-const currentPath = Astro.url.pathname;
+const { title, pageTitle, pageDescription, activeView = 'none' } = Astro.props;
 ---
 
-<BaseLayout title={title} showFooter={false}>
-  <div class="flex min-h-[calc(100vh-4rem)] flex-col lg:flex-row">
-    <Sidebar currentPath={currentPath} />
-
-    <div class="flex-1 bg-slate-50/50 p-6 sm:p-8 dark:bg-slate-950/30">
-      <div class="mx-auto max-w-5xl space-y-6">
-        <header class="flex flex-col justify-between gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-center dark:border-slate-800">
-          <div class="space-y-1">
-            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              {pageTitle}
-            </h1>
-            {
-              pageDescription && (
-                <p class="text-sm text-slate-600 dark:text-slate-400">{pageDescription}</p>
-              )
-            }
-          </div>
-          <Badge variant="warning">Route Guard Pending (Phase 2)</Badge>
-        </header>
-
-        <slot />
-      </div>
-    </div>
-  </div>
+<BaseLayout
+  title={title}
+  showFooter={false}
+  activeView={activeView}
+  pageTitle={pageTitle}
+  pageDescription={pageDescription}
+>
+  <slot />
 </BaseLayout>
