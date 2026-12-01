@@ -25,7 +25,7 @@ export const envSchema = z.object({
     .string()
     .trim()
     .url('PUBLIC_AUTH0_REDIRECT_URI must be a valid callback URL')
-    .default('http://localhost:4321/login'),
+    .default('http://localhost:4321/auth/callback'),
   PUBLIC_API_BASE_URL: z
     .string()
     .trim()
