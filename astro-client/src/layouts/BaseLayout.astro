@@ -1,7 +1,7 @@
 ---
 import '@/styles/global.css';
-import Header from '@/components/layout/Header.astro';
 import Footer from '@/components/layout/Footer.astro';
+import { AppShell, type AppViewMode } from '@/components/layout/AppShell';
 import { appConfig } from '@/lib/config/app.config';
 import { THEME_STORAGE_KEY } from '@/lib/constants/theme';
 
@@ -10,6 +10,11 @@ interface Props {
   description?: string;
   showHeader?: boolean;
   showFooter?: boolean;
+  activeView?: AppViewMode;
+  pageTitle?: string;
+  pageDescription?: string;
+  heading?: string;
+  subheading?: string;
 }
 
 const {
@@ -17,7 +22,14 @@ const {
   description = 'Enterprise Auth0 Authentication System client powered by Astro Islands, React, and Tailwind CSS.',
   showHeader = true,
   showFooter = true,
+  activeView = 'none',
+  pageTitle,
+  pageDescription,
+  heading,
+  subheading,
 } = Astro.props;
+
+const currentPath = Astro.url.pathname;
 ---
 
 <!doctype html>
@@ -44,10 +56,18 @@ const {
     </script>
   </head>
   <body class="flex min-h-screen flex-col antialiased">
-    {showHeader && <Header />}
-    <main class="flex-1">
+    <AppShell
+      client:load
+      currentPath={currentPath}
+      activeView={activeView}
+      showHeader={showHeader}
+      pageTitle={pageTitle}
+      pageDescription={pageDescription}
+      heading={heading}
+      subheading={subheading}
+    >
       <slot />
-    </main>
+    </AppShell>
     {showFooter && <Footer />}
   </body>
 </html>
