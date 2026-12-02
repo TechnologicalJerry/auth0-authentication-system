@@ -23,13 +23,6 @@ export type GetAuthMeResponse = ApiSuccessResponse<GetAuthMeData>;
 
 /**
  * Placeholder response contract for GET /api/v1/auth/permissions.
- *
- * MISSING BACKEND CONTRACT NOTICE:
- * Current backend implementations (`express-server`, `nest-server`, `fastify-server`, `hono-server`)
- * do not yet expose a dedicated `GET /api/v1/auth/permissions` endpoint. Instead, they return
- * caller roles and permissions inside `GET /api/v1/users/me` and `GET /api/v1/auth/me`, and
- * expose the permission catalog at `GET /api/v1/permissions`.
- * This typed placeholder assumes the backend will return the caller's resolved roles and permissions.
  */
 export interface GetAuthPermissionsPlaceholderData {
   roles: string[];
@@ -49,3 +42,48 @@ export type GetCurrentUserResponse = ApiSuccessResponse<ApplicationUser>;
  */
 export type UpdateCurrentUserRequest = UpdateUserProfilePayload;
 export type UpdateCurrentUserResponse = ApiSuccessResponse<ApplicationUser>;
+
+/**
+ * MISSING BACKEND CONTRACT (Phase 3): POST /api/v1/auth/verify-email/resend
+ * Backend Management API proxy needed to safely trigger Auth0 verification email jobs.
+ */
+export interface ResendEmailVerificationData {
+  dispatched: boolean;
+  jobId?: string;
+  cooldownSeconds?: number;
+}
+export type ResendEmailVerificationResponse = ApiSuccessResponse<ResendEmailVerificationData>;
+
+/**
+ * MISSING BACKEND CONTRACT (Phase 3): GET /api/v1/account/connections
+ */
+export interface ConnectedIdentityAccount {
+  id: string;
+  provider: string;
+  connection: string;
+  userId: string;
+  isSocial: boolean;
+  email?: string | null;
+  displayName?: string | null;
+  connectedAt?: string | null;
+}
+
+export type GetConnectedAccountsResponse = ApiSuccessResponse<{
+  accounts: ConnectedIdentityAccount[];
+}>;
+
+/**
+ * MISSING BACKEND CONTRACT (Phase 3): GET & PATCH /api/v1/account/preferences
+ */
+export interface AccountPreferencesDto {
+  theme: 'light' | 'dark' | 'system';
+  language: 'en' | 'es' | 'fr' | 'de';
+  securityAlertsEmail: boolean;
+  loginNotifications: boolean;
+  compactLayout: boolean;
+  updatedAt?: string;
+}
+
+export type GetAccountPreferencesResponse = ApiSuccessResponse<AccountPreferencesDto>;
+export type UpdateAccountPreferencesRequest = Partial<Omit<AccountPreferencesDto, 'updatedAt'>>;
+export type UpdateAccountPreferencesResponse = ApiSuccessResponse<AccountPreferencesDto>;
