@@ -8,6 +8,8 @@ import { useCurrentUser } from '../hooks/useCurrentUser';
 import { sanitizeReturnTo } from '../services/auth0.service';
 import { LoginButton } from './LoginButton';
 import { LogoutButton } from './LogoutButton';
+import { PasskeyLoginButton } from './PasskeyLoginButton';
+import { SocialLoginButtons } from './SocialLoginButtons';
 
 export function LoginView() {
   const { isAuthenticated, isLoading, isConfigured, error, clearError } = useAuthentication();
@@ -80,10 +82,10 @@ export function LoginView() {
 
           <div className="flex flex-col gap-2.5 sm:flex-row">
             <a
-              href={APP_ROUTES.DASHBOARD}
+              href={APP_ROUTES.ACCOUNT}
               className={getButtonClasses('primary', 'md', 'flex-1')}
             >
-              Go to Dashboard
+              Account Settings
             </a>
             <LogoutButton variant="outline" size="md" className="flex-1" label="Sign Out" />
           </div>
@@ -97,6 +99,12 @@ export function LoginView() {
             className="w-full"
             label={isLoading ? 'Checking session...' : 'Continue with Auth0 Universal Login'}
           />
+
+          <PasskeyLoginButton returnTo={returnTo} />
+
+          <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
+            <SocialLoginButtons returnTo={returnTo} mode="login" />
+          </div>
 
           <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-950/60">
             <div className="flex items-center justify-between gap-2">
