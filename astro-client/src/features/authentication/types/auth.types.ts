@@ -1,4 +1,9 @@
-import type { GetTokenSilentlyOptions } from '@auth0/auth0-react';
+import type {
+  GetTokenSilentlyOptions,
+  MfaApiClient,
+  MyAccountApiClient,
+  PasskeyApiClient,
+} from '@auth0/auth0-react';
 import type { AuthErrorCode } from '../constants/auth.constants';
 
 export interface Auth0UserProfile {
@@ -33,7 +38,11 @@ export interface AppAuthContextValue {
   isConfigured: boolean;
   user: Auth0UserProfile | null;
   error: AuthErrorInfo | null;
+  mfaClient: MfaApiClient | null;
+  passkeyClient: PasskeyApiClient | null;
+  myAccountClient: MyAccountApiClient | null;
   login: (options?: RedirectAuthOptions) => Promise<void>;
+  loginWithConnection: (connection: string, options?: RedirectAuthOptions) => Promise<void>;
   signup: (options?: RedirectAuthOptions) => Promise<void>;
   logout: (options?: LogoutActionOptions) => Promise<void>;
   getAccessToken: (options?: GetTokenSilentlyOptions) => Promise<string | null>;
