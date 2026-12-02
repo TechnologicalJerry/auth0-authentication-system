@@ -38,6 +38,9 @@ function ConfiguredAuthBridge({ children }: AuthProviderProps) {
     isLoading,
     user,
     error: sdkError,
+    mfa,
+    passkey,
+    myAccount,
     loginWithRedirect,
     logout: auth0Logout,
     getAccessTokenSilently: sdkGetTokenSilently,
@@ -78,7 +81,7 @@ function ConfiguredAuthBridge({ children }: AuthProviderProps) {
     [sdkGetTokenSilently],
   );
 
-  // Register in-memory token provider on centralized ApiClient without issuing requests
+  // Register in-memory token provider on centralized ApiClient
   useEffect(() => {
     apiClient.setTokenProvider(() => getAccessTokenSilently());
     return () => {
@@ -94,6 +97,35 @@ function ConfiguredAuthBridge({ children }: AuthProviderProps) {
         await loginWithRedirect({
           appState: { returnTo: safeReturnTo },
           authorizationParams: {
+            redirect_uri: appConfig.auth0.redirectUri,
+            audience: appConfig.auth0.audience,
+            scope: AUTH0_SCOPES,
+          },
+        });
+      } catch (err) {
+        setActionError(mapAuthError(err, AUTH_ERROR_CODES.OAUTH_ERROR));
+      }
+    },
+    [loginWithRedirect],
+  );
+
+  const loginWithConnection = useCallback(
+    async (connection: string, options?: RedirectAuthOptions) => {
+      setActionError(null);
+      const trimmedConnection = connection.trim();
+      if (!trimmedConnection) {
+        setActionError(
+          mapAuthError({ code: 'invalid_configuration' }, AUTH_ERROR_CODES.INVALID_CONFIGURATION),
+        );
+        return;
+      }
+
+      const safeReturnTo = sanitizeReturnTo(options?.returnTo);
+      try {
+        await loginWithRedirect({
+          appState: { returnTo: safeReturnTo },
+          authorizationParams: {
+            connection: trimmedConnection,
             redirect_uri: appConfig.auth0.redirectUri,
             audience: appConfig.auth0.audience,
             scope: AUTH0_SCOPES,
@@ -150,7 +182,11 @@ function ConfiguredAuthBridge({ children }: AuthProviderProps) {
       isConfigured: true,
       user: normalizedUser,
       error: resolvedError,
+      mfaClient: mfa,
+      passkeyClient: passkey,
+      myAccountClient: myAccount,
       login,
+      loginWithConnection,
       signup,
       logout,
       getAccessToken: getAccessTokenSilently,
@@ -162,7 +198,11 @@ function ConfiguredAuthBridge({ children }: AuthProviderProps) {
       isLoading,
       normalizedUser,
       resolvedError,
+      mfa,
+      passkey,
+      myAccount,
       login,
+      loginWithConnection,
       signup,
       logout,
       getAccessTokenSilently,
@@ -195,7 +235,11 @@ function UnconfiguredAuthBridge({ children }: AuthProviderProps) {
       isConfigured: false,
       user: null,
       error,
+      mfaClient: null,
+      passkeyClient: null,
+      myAccountClient: null,
       login: reportUnconfigured,
+      loginWithConnection: async () => reportUnconfigured(),
       signup: reportUnconfigured,
       logout: async () => {},
       getAccessToken: async () => null,
@@ -225,12 +269,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
     storePendingReturnTo(safeDestination);
 
     if (typeof window !== 'undefined') {
-      // Remove single-use authorization code and state query params cleanly
       window.history.replaceState({}, document.title, window.location.pathname);
     }
   }, []);
 
-  // SSR / pre-hydration shell renders consistent state with zero window access
   if (!mounted) {
     const preHydrationValue: AppAuthContextValue = {
       isAuthenticated: false,
@@ -238,7 +280,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
       isConfigured: configStatus.valid,
       user: null,
       error: null,
+      mfaClient: null,
+      passkeyClient: null,
+      myAccountClient: null,
       login: async () => {},
+      loginWithConnection: async () => {},
       signup: async () => {},
       logout: async () => {},
       getAccessToken: async () => null,
