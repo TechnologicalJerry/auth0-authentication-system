@@ -8,7 +8,13 @@ const defaultContextValue: AppAuthContextValue = {
   isConfigured: false,
   user: null,
   error: null,
+  mfaClient: null,
+  passkeyClient: null,
+  myAccountClient: null,
   login: async () => {
+    throw new Error(AUTH_ERROR_MESSAGES[AUTH_ERROR_CODES.INVALID_CONFIGURATION]);
+  },
+  loginWithConnection: async () => {
     throw new Error(AUTH_ERROR_MESSAGES[AUTH_ERROR_CODES.INVALID_CONFIGURATION]);
   },
   signup: async () => {
