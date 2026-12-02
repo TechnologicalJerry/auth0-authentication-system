@@ -6,14 +6,14 @@ import { publicEnv, isAuth0EnvConfigured } from './env';
  * Security posture:
  * - Auth0 Universal Login with Authorization Code Flow + PKCE
  * - Access tokens held strictly in-memory via Auth0 SDK (never localStorage)
- * - No private client secrets stored on the frontend
+ * - No private client secrets or Auth0 Management API keys stored on the frontend
  */
 export const appConfig = {
   app: {
     name: 'Auth0 Authentication System',
     shortName: 'Auth0 Astro',
     version: '0.0.1',
-    phase: 2,
+    phase: 3,
   },
   auth0: {
     domain: publicEnv.PUBLIC_AUTH0_DOMAIN,
