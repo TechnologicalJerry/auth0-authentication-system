@@ -2,6 +2,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Fingerprint,
+  KeyRound,
   Link2,
   Loader2,
   MailCheck,
@@ -89,6 +90,12 @@ export function AccountOverview() {
       description: 'Confirm email verification state or request verification checks.',
       href: APP_ROUTES.ACCOUNT_VERIFY_EMAIL,
       icon: MailCheck,
+    },
+    {
+      title: 'Roles & Permissions',
+      description: 'Inspect your backend RBAC roles, granular permissions, and Auth0 claims.',
+      href: APP_ROUTES.ACCOUNT_AUTHORIZATION,
+      icon: KeyRound,
     },
     {
       title: 'Preferences',
