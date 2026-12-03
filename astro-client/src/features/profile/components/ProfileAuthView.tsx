@@ -134,8 +134,14 @@ export function ProfileAuthView() {
             </div>
           </dl>
 
-          <div className="flex justify-end pt-2">
-            <a href={APP_ROUTES.DASHBOARD} className={getButtonClasses('outline', 'sm')}>
+          <div className="flex flex-wrap justify-end gap-2.5 pt-2">
+            <a href={APP_ROUTES.ACCOUNT_PROFILE} className={getButtonClasses('primary', 'sm')}>
+              Edit Profile &amp; Sync Backend
+            </a>
+            <a href={APP_ROUTES.ACCOUNT_SECURITY} className={getButtonClasses('outline', 'sm')}>
+              Security Settings
+            </a>
+            <a href={APP_ROUTES.DASHBOARD} className={getButtonClasses('ghost', 'sm')}>
               Back to Dashboard
             </a>
           </div>
