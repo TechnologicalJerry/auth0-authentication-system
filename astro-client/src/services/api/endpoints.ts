@@ -1,37 +1,23 @@
+import { API_PATHS } from '@/services/api/api-config';
+
 /**
- * Shared backend API endpoint paths (relative to PUBLIC_API_BASE_URL, e.g. /api/v1).
+ * Re-exported endpoint constants preserving compatibility with Phase 1–3 callers.
  */
 export const API_ENDPOINTS = {
-  AUTH: {
-    ME: '/auth/me',
-    STATUS: '/auth/status',
-    /**
-     * CONTRACT PLACEHOLDER (Phase 1+):
-     * Backend servers expose `GET /api/v1/permissions` and embed user permissions in
-     * `GET /api/v1/users/me` & `GET /api/v1/auth/me`.
-     */
-    PERMISSIONS: '/auth/permissions',
-    /**
-     * MISSING BACKEND CONTRACT (Phase 3):
-     * Triggers an Auth0 email verification job server-side via Management API.
-     * Must NEVER be invoked directly from the frontend with Management API secrets.
-     */
-    RESEND_EMAIL_VERIFICATION: '/auth/verify-email/resend',
-  },
-  USERS: {
-    ME: '/users/me',
-    UPDATE_ME: '/users/me',
-  },
-  ACCOUNT: {
-    /**
-     * MISSING BACKEND CONTRACTS (Phase 3):
-     * Connected identity providers and account-level preferences endpoints are prepared
-     * as typed contracts until backend endpoints are added.
-     */
-    CONNECTIONS: '/account/connections',
-    PREFERENCES: '/account/preferences',
-  },
-  PERMISSIONS: {
-    LIST: '/permissions',
-  },
+  AUTH_STATUS: API_PATHS.AUTH_STATUS,
+  AUTH_ME: API_PATHS.AUTH_ME,
+  AUTH_PERMISSIONS_PLACEHOLDER: API_PATHS.AUTH_PERMISSIONS_PLACEHOLDER,
+  USERS: API_PATHS.USERS,
+  CURRENT_USER: API_PATHS.CURRENT_USER,
+  CURRENT_USER_ROLES_PLACEHOLDER: API_PATHS.CURRENT_USER_ROLES_PLACEHOLDER,
+  CURRENT_USER_PERMISSIONS_PLACEHOLDER: API_PATHS.CURRENT_USER_PERMISSIONS_PLACEHOLDER,
+  ROLES: API_PATHS.ROLES,
+  PERMISSIONS: API_PATHS.PERMISSIONS,
+  ADMIN_DASHBOARD: API_PATHS.ADMIN_DASHBOARD,
+  ADMIN_USERS_STATS: API_PATHS.ADMIN_USERS_STATS,
+  ADMIN_ROLES_STATS: API_PATHS.ADMIN_ROLES_STATS,
+  AUDIT_LOGS: API_PATHS.AUDIT_LOGS,
+  RESEND_VERIFICATION: API_PATHS.RESEND_VERIFICATION,
+  CONNECTED_ACCOUNTS: API_PATHS.CONNECTED_ACCOUNTS,
+  ACCOUNT_PREFERENCES: API_PATHS.ACCOUNT_PREFERENCES,
 } as const;
