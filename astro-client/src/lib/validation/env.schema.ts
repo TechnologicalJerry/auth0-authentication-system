@@ -31,6 +31,11 @@ export const envSchema = z.object({
     .trim()
     .url('PUBLIC_API_BASE_URL must be a valid API URL')
     .default('http://localhost:3000/api/v1'),
+  PUBLIC_AUTH0_ROLES_NAMESPACE: z
+    .string()
+    .trim()
+    .url('PUBLIC_AUTH0_ROLES_NAMESPACE must be a valid claim namespace URI')
+    .default('https://api.auth0-auth-system.local/roles'),
 });
 
 export type PublicEnvConfig = z.infer<typeof envSchema>;
