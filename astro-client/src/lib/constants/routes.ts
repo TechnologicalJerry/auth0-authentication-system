@@ -1,10 +1,15 @@
+/**
+ * Centralized route constants across public, authenticated, account, administrative, and error views.
+ */
 export const APP_ROUTES = {
   HOME: '/',
   LOGIN: '/login',
   SIGNUP: '/signup',
   AUTH_CALLBACK: '/auth/callback',
+
   DASHBOARD: '/dashboard',
   PROFILE: '/profile',
+
   ACCOUNT: '/account',
   ACCOUNT_PROFILE: '/account/profile',
   ACCOUNT_SECURITY: '/account/security',
@@ -13,8 +18,19 @@ export const APP_ROUTES = {
   ACCOUNT_CONNECTIONS: '/account/connections',
   ACCOUNT_PREFERENCES: '/account/preferences',
   ACCOUNT_VERIFY_EMAIL: '/account/verify-email',
-  FORBIDDEN: '/error/403',
+  ACCOUNT_AUTHORIZATION: '/account/authorization',
+
+  ADMIN: '/admin',
+  ADMIN_USERS: '/admin/users',
+  ADMIN_ROLES: '/admin/roles',
+  ADMIN_PERMISSIONS: '/admin/permissions',
+
+  FORBIDDEN: '/forbidden',
+  ERROR_401: '/error/401',
+  ERROR_403: '/error/403',
+  ERROR_404: '/error/404',
+  ERROR_500: '/error/500',
   NOT_FOUND: '/error/404',
 } as const;
 
-export type AppRoute = (typeof APP_ROUTES)[keyof typeof APP_ROUTES];
+export type AppRoutePath = (typeof APP_ROUTES)[keyof typeof APP_ROUTES];
