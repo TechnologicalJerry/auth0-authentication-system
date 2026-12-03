@@ -1,54 +1,346 @@
 import { z } from 'zod';
-import { appConfig } from '../../lib/config/app.config';
-import { applicationUserSchema } from '../../lib/validation/profile.schema';
+import { API_DEFAULT_TIMEOUT_MS, API_PATHS, resolveApiBaseUrl } from '@/services/api/api-config';
+import { BackendApiError, isBackendApiError, normalizeHttpError } from '@/services/api/api-error';
+import {
+  ApiAuthInterceptor,
+  type AuthFailureListener,
+  type TokenProvider,
+} from '@/services/api/interceptors/auth.interceptor';
 import type {
-  ApiClientError,
-  ApiErrorResponse,
+  AdminDashboardSummaryDto,
   ApiRequestOptions,
   ApiSuccessResponse,
-} from '../../types/api.types';
-import type { TokenProvider } from '../../types/auth.types';
+  BackendAuthMeDto,
+  BackendAuthStatusDto,
+  BackendPermissionDto,
+  BackendRoleDto,
+  CurrentUserPermissionsPlaceholderDto,
+  CurrentUserRolesPlaceholderDto,
+  PaginatedResponse,
+} from '@/services/api/api-types';
 import type {
-  AccountPreferencesDto,
   GetAccountPreferencesResponse,
-  GetAuthMeResponse,
-  GetAuthPermissionsResponse,
   GetConnectedAccountsResponse,
-  GetCurrentUserResponse,
   ResendEmailVerificationResponse,
   UpdateAccountPreferencesRequest,
   UpdateAccountPreferencesResponse,
-  UpdateCurrentUserRequest,
-  UpdateCurrentUserResponse,
-} from './contracts';
-import { API_ENDPOINTS } from './endpoints';
+} from '@/services/api/contracts';
+import type { ApplicationUser, UpdateUserProfilePayload } from '@/types/user.types';
 
-const apiSuccessEnvelopeSchema = <T extends z.ZodType>(dataSchema: T) =>
-  z.object({
-    success: z.literal(true),
-    statusCode: z.number().optional(),
-    message: z.string(),
-    data: dataSchema,
-    timestamp: z.string(),
-  });
+const apiEnvelopeSchema = z.object({
+  success: z.boolean(),
+  statusCode: z.number().optional(),
+  message: z.string(),
+  data: z.unknown(),
+  timestamp: z.string().optional(),
+});
 
 /**
- * Centralized HTTP API client powered by fetch and in-memory Auth0 tokens.
- * Handles timeouts, rate-limit Retry-After hints, Zod validation, and safe error normalization.
+ * Centralized HTTP client communicating with the Auth0 Authentication System backends.
+ *
+ * Features:
+ * - Automatic Bearer token injection via ApiAuthInterceptor (in-memory Auth0 SDK token).
+ * - Request timeout & caller AbortSignal propagation for cancellation on route unmount.
+ * - Consistent Zod envelope parsing across Express, NestJS, Fastify, and Hono backends.
+ * - Normalized 401/403/404/429/5xx error handling with zero auto-retry loops.
  */
 export class ApiClient {
   private readonly baseUrl: string;
-  private tokenProvider: TokenProvider | null = null;
+  private readonly authInterceptor = new ApiAuthInterceptor();
+  private readonly timeoutMs: number;
 
-  constructor(baseUrl: string = appConfig.api.baseUrl) {
-    this.baseUrl = baseUrl.replace(/\/+$/, '');
+  constructor(baseUrl?: string, timeoutMs = API_DEFAULT_TIMEOUT_MS) {
+    this.baseUrl = resolveApiBaseUrl(baseUrl);
+    this.timeoutMs = timeoutMs;
   }
 
   public setTokenProvider(provider: TokenProvider | null): void {
-    this.tokenProvider = provider;
+    this.authInterceptor.setTokenProvider(provider);
   }
 
-  public buildUrl(
+  public subscribeAuthFailures(listener: AuthFailureListener): () => void {
+    return this.authInterceptor.subscribeAuthFailures(listener);
+  }
+
+  public async request<TData>(
+    path: string,
+    options: ApiRequestOptions = {},
+  ): Promise<ApiSuccessResponse<TData>> {
+    const {
+      method = 'GET',
+      headers: customHeaders = {},
+      query,
+      body,
+      requiresAuth = true,
+      signal,
+    } = options;
+
+    const url = this.buildUrl(path, query);
+    const headers = new Headers({
+      Accept: 'application/json',
+      ...customHeaders,
+    });
+
+    if (body !== undefined && !headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json');
+    }
+
+    await this.authInterceptor.attachAuthHeaders(headers, requiresAuth, path);
+
+    const controller = new AbortController();
+    let timedOut = false;
+
+    const abortHandler = () => {
+      controller.abort();
+    };
+
+    if (signal) {
+      if (signal.aborted) {
+        controller.abort();
+      } else {
+        signal.addEventListener('abort', abortHandler, { once: true });
+      }
+    }
+
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, this.timeoutMs);
+
+    try {
+      const response = await fetch(url, {
+        method,
+        headers,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal: controller.signal,
+        credentials: 'omit',
+      });
+
+      const payload = await this.parseResponseBody(response);
+
+      if (!response.ok) {
+        const apiError = normalizeHttpError({
+          statusCode: response.status,
+          payload,
+          path,
+          retryAfterHeader: response.headers.get('Retry-After'),
+        });
+        this.authInterceptor.notifyBackendAuthFailure(apiError, path);
+        throw apiError;
+      }
+
+      const envelopeResult = apiEnvelopeSchema.safeParse(payload);
+      if (envelopeResult.success && envelopeResult.data.success) {
+        return {
+          success: true,
+          statusCode: envelopeResult.data.statusCode ?? response.status,
+          message: envelopeResult.data.message,
+          data: envelopeResult.data.data as TData,
+          timestamp: envelopeResult.data.timestamp ?? new Date().toISOString(),
+        };
+      }
+
+      if (envelopeResult.success && !envelopeResult.data.success) {
+        const apiError = normalizeHttpError({
+          statusCode: response.status,
+          payload,
+          path,
+        });
+        this.authInterceptor.notifyBackendAuthFailure(apiError, path);
+        throw apiError;
+      }
+
+      // Defensive fallback if a compatible backend endpoint returns raw unwrapped JSON
+      return {
+        success: true,
+        statusCode: response.status,
+        message: 'OK',
+        data: payload as TData,
+        timestamp: new Date().toISOString(),
+      };
+    } catch (error) {
+      if (isBackendApiError(error)) {
+        throw error;
+      }
+
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        throw new BackendApiError({
+          statusCode: timedOut ? 408 : 499,
+          errorCode: timedOut ? 'REQUEST_TIMEOUT' : 'REQUEST_CANCELLED',
+          message: timedOut
+            ? 'Backend request timed out. Please verify the API server is reachable.'
+            : 'Request was cancelled.',
+          path,
+        });
+      }
+
+      throw new BackendApiError({
+        statusCode: 0,
+        errorCode: 'NETWORK_ERROR',
+        message:
+          'Unable to connect to the backend API server. Verify PUBLIC_API_BASE_URL and CORS settings.',
+        path,
+      });
+    } finally {
+      clearTimeout(timeoutId);
+      if (signal) {
+        signal.removeEventListener('abort', abortHandler);
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Authentication & Authorization Endpoints
+  // ---------------------------------------------------------------------------
+
+  public getAuthStatus(signal?: AbortSignal): Promise<ApiSuccessResponse<BackendAuthStatusDto>> {
+    return this.request<BackendAuthStatusDto>(API_PATHS.AUTH_STATUS, {
+      requiresAuth: false,
+      signal,
+    });
+  }
+
+  public getAuthMe(signal?: AbortSignal): Promise<ApiSuccessResponse<BackendAuthMeDto>> {
+    return this.request<BackendAuthMeDto>(API_PATHS.AUTH_ME, { signal });
+  }
+
+  /**
+   * Pending backend contract: dedicated permissions endpoint (/auth/permissions).
+   * Current backends return 404; callers fall back to /users/me + /auth/me + token claims.
+   */
+  public getAuthPermissionsPlaceholder(
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<CurrentUserPermissionsPlaceholderDto>> {
+    return this.request<CurrentUserPermissionsPlaceholderDto>(
+      API_PATHS.AUTH_PERMISSIONS_PLACEHOLDER,
+      { signal },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Current User Profile & Account Endpoints
+  // ---------------------------------------------------------------------------
+
+  public getCurrentUser(signal?: AbortSignal): Promise<ApiSuccessResponse<ApplicationUser>> {
+    return this.request<ApplicationUser>(API_PATHS.CURRENT_USER, { signal });
+  }
+
+  public updateCurrentUser(
+    payload: UpdateUserProfilePayload,
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<ApplicationUser>> {
+    return this.request<ApplicationUser>(API_PATHS.CURRENT_USER, {
+      method: 'PATCH',
+      body: payload,
+      signal,
+    });
+  }
+
+  /**
+   * Pending backend contract: split /users/me/roles sub-resource.
+   */
+  public getCurrentUserRolesPlaceholder(
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<CurrentUserRolesPlaceholderDto>> {
+    return this.request<CurrentUserRolesPlaceholderDto>(API_PATHS.CURRENT_USER_ROLES_PLACEHOLDER, {
+      signal,
+    });
+  }
+
+  /**
+   * Pending backend contract: split /users/me/permissions sub-resource.
+   */
+  public getCurrentUserPermissionsPlaceholder(
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<CurrentUserPermissionsPlaceholderDto>> {
+    return this.request<CurrentUserPermissionsPlaceholderDto>(
+      API_PATHS.CURRENT_USER_PERMISSIONS_PLACEHOLDER,
+      { signal },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Admin & RBAC Foundation Endpoints (Read-only Phase 4 views)
+  // ---------------------------------------------------------------------------
+
+  public getAdminDashboard(
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<AdminDashboardSummaryDto>> {
+    return this.request<AdminDashboardSummaryDto>(API_PATHS.ADMIN_DASHBOARD, { signal });
+  }
+
+  public getUsers(
+    query?: { page?: number; limit?: number; search?: string },
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<PaginatedResponse<ApplicationUser> | ApplicationUser[]>> {
+    return this.request<PaginatedResponse<ApplicationUser> | ApplicationUser[]>(API_PATHS.USERS, {
+      query,
+      signal,
+    });
+  }
+
+  public getRoles(
+    query?: { page?: number; limit?: number },
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<PaginatedResponse<BackendRoleDto> | BackendRoleDto[]>> {
+    return this.request<PaginatedResponse<BackendRoleDto> | BackendRoleDto[]>(API_PATHS.ROLES, {
+      query,
+      signal,
+    });
+  }
+
+  public getPermissions(
+    query?: { page?: number; limit?: number },
+    signal?: AbortSignal,
+  ): Promise<
+    ApiSuccessResponse<PaginatedResponse<BackendPermissionDto> | BackendPermissionDto[]>
+  > {
+    return this.request<PaginatedResponse<BackendPermissionDto> | BackendPermissionDto[]>(
+      API_PATHS.PERMISSIONS,
+      { query, signal },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Phase 3 Account Contracts (Preserved)
+  // ---------------------------------------------------------------------------
+
+  public resendEmailVerification(signal?: AbortSignal): Promise<ResendEmailVerificationResponse> {
+    return this.request<ResendEmailVerificationResponse['data']>(API_PATHS.RESEND_VERIFICATION, {
+      method: 'POST',
+      body: {},
+      signal,
+    });
+  }
+
+  public getConnectedAccounts(signal?: AbortSignal): Promise<GetConnectedAccountsResponse> {
+    return this.request<GetConnectedAccountsResponse['data']>(API_PATHS.CONNECTED_ACCOUNTS, {
+      signal,
+    });
+  }
+
+  public getAccountPreferences(signal?: AbortSignal): Promise<GetAccountPreferencesResponse> {
+    return this.request<GetAccountPreferencesResponse['data']>(API_PATHS.ACCOUNT_PREFERENCES, {
+      signal,
+    });
+  }
+
+  public updateAccountPreferences(
+    payload: UpdateAccountPreferencesRequest,
+    signal?: AbortSignal,
+  ): Promise<UpdateAccountPreferencesResponse> {
+    return this.request<UpdateAccountPreferencesResponse['data']>(API_PATHS.ACCOUNT_PREFERENCES, {
+      method: 'PATCH',
+      body: payload,
+      signal,
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Helpers
+  // ---------------------------------------------------------------------------
+
+  private buildUrl(
     path: string,
     query?: Record<string, string | number | boolean | undefined>,
   ): string {
@@ -57,7 +349,7 @@ export class ApiClient {
 
     if (query) {
       for (const [key, value] of Object.entries(query)) {
-        if (value !== undefined) {
+        if (value !== undefined && value !== '') {
           url.searchParams.set(key, String(value));
         }
       }
@@ -66,214 +358,31 @@ export class ApiClient {
     return url.toString();
   }
 
-  public async buildHeaders(options: ApiRequestOptions = {}): Promise<Record<string, string>> {
-    const headers: Record<string, string> = {
-      Accept: 'application/json',
-      ...(options.body !== undefined && { 'Content-Type': 'application/json' }),
-      ...options.headers,
-    };
+  private async parseResponseBody(response: Response): Promise<unknown> {
+    if (response.status === 204) {
+      return null;
+    }
 
-    if (options.requiresAuth !== false && this.tokenProvider) {
-      const token = await this.tokenProvider();
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
+    const contentType = response.headers.get('content-type') ?? '';
+    if (contentType.includes('application/json')) {
+      try {
+        return await response.json();
+      } catch {
+        return null;
       }
     }
-
-    return headers;
-  }
-
-  private createClientError(
-    message: string,
-    statusCode: number,
-    errorCode: string,
-    details?: unknown,
-  ): ApiClientError {
-    const error = new Error(message) as ApiClientError;
-    error.name = 'ApiClientError';
-    error.statusCode = statusCode;
-    error.errorCode = errorCode;
-    error.details = details;
-    return error;
-  }
-
-  public async request<T>(
-    path: string,
-    options: ApiRequestOptions = {},
-    responseDataSchema?: z.ZodType<T>,
-  ): Promise<ApiSuccessResponse<T>> {
-    const targetUrl = this.buildUrl(path, options.query);
-    const headers = await this.buildHeaders(options);
-
-    if (options.requiresAuth !== false && !headers['Authorization']) {
-      throw this.createClientError(
-        'An active authentication token is required for this request.',
-        401,
-        'AUTHENTICATION_REQUIRED',
-      );
-    }
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), appConfig.api.timeoutMs);
 
     try {
-      const response = await fetch(targetUrl, {
-        method: options.method ?? 'GET',
-        headers,
-        body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-        signal: options.signal ?? controller.signal,
-      });
-
-      const contentType = response.headers.get('content-type') ?? '';
-      const rawBody = contentType.includes('application/json')
-        ? ((await response.json()) as unknown)
-        : null;
-
-      if (!response.ok) {
-        const retryAfter = response.headers.get('retry-after');
-        const errPayload = rawBody as Partial<ApiErrorResponse> | null;
-        const code =
-          errPayload?.errorCode ??
-          errPayload?.error?.code ??
-          (response.status === 429
-            ? 'RATE_LIMIT_EXCEEDED'
-            : response.status === 404
-              ? 'ENDPOINT_UNAVAILABLE'
-              : 'API_REQUEST_FAILED');
-
-        const message =
-          response.status === 429
-            ? `Too many requests. Please retry${retryAfter ? ` after ${retryAfter}s` : ' shortly'}.`
-            : errPayload?.message || `Request failed with status ${response.status}.`;
-
-        throw this.createClientError(message, response.status, code, {
-          retryAfter,
-          details: errPayload?.errors ?? errPayload?.error?.details,
-        });
+      const text = await response.text();
+      if (!text) return null;
+      try {
+        return JSON.parse(text) as unknown;
+      } catch {
+        return { message: text };
       }
-
-      if (!rawBody || typeof rawBody !== 'object') {
-        throw this.createClientError(
-          'Invalid API response format received from server.',
-          response.status,
-          'INVALID_API_RESPONSE',
-        );
-      }
-
-      if (responseDataSchema) {
-        const parsed = apiSuccessEnvelopeSchema(responseDataSchema).safeParse(rawBody);
-        if (!parsed.success) {
-          throw this.createClientError(
-            'API response validation failed against expected contract.',
-            502,
-            'RESPONSE_VALIDATION_ERROR',
-            parsed.error.issues,
-          );
-        }
-        return parsed.data as ApiSuccessResponse<T>;
-      }
-
-      return rawBody as ApiSuccessResponse<T>;
-    } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
-        throw this.createClientError(
-          'The API request timed out. Please check backend availability.',
-          408,
-          'REQUEST_TIMEOUT',
-        );
-      }
-      if (error instanceof Error && error.name === 'ApiClientError') {
-        throw error;
-      }
-      throw this.createClientError(
-        'Network error communicating with backend API service.',
-        0,
-        'NETWORK_ERROR',
-      );
-    } finally {
-      clearTimeout(timeoutId);
+    } catch {
+      return null;
     }
-  }
-
-  public getAuthMe(): Promise<GetAuthMeResponse> {
-    return this.request(API_ENDPOINTS.AUTH.ME, { method: 'GET', requiresAuth: true });
-  }
-
-  public getAuthPermissions(): Promise<GetAuthPermissionsResponse> {
-    return this.request(API_ENDPOINTS.AUTH.PERMISSIONS, { method: 'GET', requiresAuth: true });
-  }
-
-  public getCurrentUser(): Promise<GetCurrentUserResponse> {
-    return this.request(
-      API_ENDPOINTS.USERS.ME,
-      { method: 'GET', requiresAuth: true },
-      applicationUserSchema,
-    );
-  }
-
-  public updateCurrentUser(payload: UpdateCurrentUserRequest): Promise<UpdateCurrentUserResponse> {
-    return this.request(
-      API_ENDPOINTS.USERS.UPDATE_ME,
-      {
-        method: 'PATCH',
-        body: payload,
-        requiresAuth: true,
-      },
-      applicationUserSchema,
-    );
-  }
-
-  /**
-   * Missing backend contract: POST /api/v1/auth/verify-email/resend.
-   */
-  public resendEmailVerification(): Promise<ResendEmailVerificationResponse> {
-    return this.request(API_ENDPOINTS.AUTH.RESEND_EMAIL_VERIFICATION, {
-      method: 'POST',
-      requiresAuth: true,
-    });
-  }
-
-  /**
-   * Missing backend contract: GET /api/v1/account/connections.
-   */
-  public getConnectedAccounts(): Promise<GetConnectedAccountsResponse> {
-    return this.request(API_ENDPOINTS.ACCOUNT.CONNECTIONS, {
-      method: 'GET',
-      requiresAuth: true,
-    });
-  }
-
-  /**
-   * Missing backend contract: DELETE /api/v1/account/connections/:id.
-   */
-  public disconnectAccount(connectionId: string): Promise<ApiSuccessResponse<null>> {
-    return this.request(`${API_ENDPOINTS.ACCOUNT.CONNECTIONS}/${encodeURIComponent(connectionId)}`, {
-      method: 'DELETE',
-      requiresAuth: true,
-    });
-  }
-
-  /**
-   * Missing backend contract: GET /api/v1/account/preferences.
-   */
-  public getAccountPreferences(): Promise<GetAccountPreferencesResponse> {
-    return this.request(API_ENDPOINTS.ACCOUNT.PREFERENCES, {
-      method: 'GET',
-      requiresAuth: true,
-    });
-  }
-
-  /**
-   * Missing backend contract: PATCH /api/v1/account/preferences.
-   */
-  public updateAccountPreferences(
-    payload: UpdateAccountPreferencesRequest,
-  ): Promise<UpdateAccountPreferencesResponse> {
-    return this.request<AccountPreferencesDto>(API_ENDPOINTS.ACCOUNT.PREFERENCES, {
-      method: 'PATCH',
-      body: payload,
-      requiresAuth: true,
-    });
   }
 }
 
