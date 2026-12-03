@@ -11,6 +11,7 @@ export function parsePublicEnv(source: Record<string, unknown> = import.meta.env
     PUBLIC_AUTH0_AUDIENCE: source['PUBLIC_AUTH0_AUDIENCE'] || undefined,
     PUBLIC_AUTH0_REDIRECT_URI: source['PUBLIC_AUTH0_REDIRECT_URI'] || undefined,
     PUBLIC_API_BASE_URL: source['PUBLIC_API_BASE_URL'] || undefined,
+    PUBLIC_AUTH0_ROLES_NAMESPACE: source['PUBLIC_AUTH0_ROLES_NAMESPACE'] || undefined,
   };
 
   const result = envSchema.safeParse(raw);
