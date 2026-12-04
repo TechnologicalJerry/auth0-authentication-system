@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Fingerprint,
   KeyRound,
+  Laptop,
   Link2,
   Loader2,
   MailCheck,
@@ -84,6 +85,12 @@ export function AccountOverview() {
       description: 'Inspect primary identity provider and linked social/enterprise connections.',
       href: APP_ROUTES.ACCOUNT_CONNECTIONS,
       icon: Link2,
+    },
+    {
+      title: 'Active Sessions',
+      description: 'Inspect application sessions and backend session contract status.',
+      href: APP_ROUTES.ACCOUNT_SESSIONS,
+      icon: Laptop,
     },
     {
       title: 'Email Verification',
