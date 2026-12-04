@@ -8,15 +8,26 @@ import {
 } from '@/services/api/interceptors/auth.interceptor';
 import type {
   AdminDashboardSummaryDto,
+  AdminRoleStatisticsDto,
+  AdminUpdateUserRequest,
+  AdminUpdateUserStatusRequest,
+  AdminUserQuery,
+  AdminUserStatisticsDto,
   ApiRequestOptions,
   ApiSuccessResponse,
+  ApplicationSessionDto,
+  AuditLogDto,
+  AuditLogQuery,
   BackendAuthMeDto,
   BackendAuthStatusDto,
   BackendPermissionDto,
   BackendRoleDto,
+  CreateRoleRequest,
   CurrentUserPermissionsPlaceholderDto,
   CurrentUserRolesPlaceholderDto,
   PaginatedResponse,
+  UpdateRolePermissionsRequest,
+  UpdateRoleRequest,
 } from '@/services/api/api-types';
 import type {
   GetAccountPreferencesResponse,
@@ -37,12 +48,7 @@ const apiEnvelopeSchema = z.object({
 
 /**
  * Centralized HTTP client communicating with the Auth0 Authentication System backends.
- *
- * Features:
- * - Automatic Bearer token injection via ApiAuthInterceptor (in-memory Auth0 SDK token).
- * - Request timeout & caller AbortSignal propagation for cancellation on route unmount.
- * - Consistent Zod envelope parsing across Express, NestJS, Fastify, and Hono backends.
- * - Normalized 401/403/404/429/5xx error handling with zero auto-retry loops.
+ * Single client instance shared across authentication, authorization, account, and admin modules.
  */
 export class ApiClient {
   private readonly baseUrl: string;
@@ -150,7 +156,6 @@ export class ApiClient {
         throw apiError;
       }
 
-      // Defensive fallback if a compatible backend endpoint returns raw unwrapped JSON
       return {
         success: true,
         statusCode: response.status,
@@ -204,10 +209,6 @@ export class ApiClient {
     return this.request<BackendAuthMeDto>(API_PATHS.AUTH_ME, { signal });
   }
 
-  /**
-   * Pending backend contract: dedicated permissions endpoint (/auth/permissions).
-   * Current backends return 404; callers fall back to /users/me + /auth/me + token claims.
-   */
   public getAuthPermissionsPlaceholder(
     signal?: AbortSignal,
   ): Promise<ApiSuccessResponse<CurrentUserPermissionsPlaceholderDto>> {
@@ -218,7 +219,7 @@ export class ApiClient {
   }
 
   // ---------------------------------------------------------------------------
-  // Current User Profile & Account Endpoints
+  // Current User Profile & Self-Service Account Endpoints
   // ---------------------------------------------------------------------------
 
   public getCurrentUser(signal?: AbortSignal): Promise<ApiSuccessResponse<ApplicationUser>> {
@@ -236,9 +237,6 @@ export class ApiClient {
     });
   }
 
-  /**
-   * Pending backend contract: split /users/me/roles sub-resource.
-   */
   public getCurrentUserRolesPlaceholder(
     signal?: AbortSignal,
   ): Promise<ApiSuccessResponse<CurrentUserRolesPlaceholderDto>> {
@@ -247,9 +245,6 @@ export class ApiClient {
     });
   }
 
-  /**
-   * Pending backend contract: split /users/me/permissions sub-resource.
-   */
   public getCurrentUserPermissionsPlaceholder(
     signal?: AbortSignal,
   ): Promise<ApiSuccessResponse<CurrentUserPermissionsPlaceholderDto>> {
@@ -260,7 +255,7 @@ export class ApiClient {
   }
 
   // ---------------------------------------------------------------------------
-  // Admin & RBAC Foundation Endpoints (Read-only Phase 4 views)
+  // Admin Dashboard & Statistics Endpoints
   // ---------------------------------------------------------------------------
 
   public getAdminDashboard(
@@ -269,15 +264,97 @@ export class ApiClient {
     return this.request<AdminDashboardSummaryDto>(API_PATHS.ADMIN_DASHBOARD, { signal });
   }
 
+  public getAdminUserStatistics(
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<AdminUserStatisticsDto>> {
+    return this.request<AdminUserStatisticsDto>(API_PATHS.ADMIN_USERS_STATS, { signal });
+  }
+
+  public getAdminRoleStatistics(
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<AdminRoleStatisticsDto>> {
+    return this.request<AdminRoleStatisticsDto>(API_PATHS.ADMIN_ROLES_STATS, { signal });
+  }
+
+  // ---------------------------------------------------------------------------
+  // User Administration Endpoints
+  // ---------------------------------------------------------------------------
+
   public getUsers(
-    query?: { page?: number; limit?: number; search?: string },
+    query?: AdminUserQuery,
     signal?: AbortSignal,
   ): Promise<ApiSuccessResponse<PaginatedResponse<ApplicationUser> | ApplicationUser[]>> {
     return this.request<PaginatedResponse<ApplicationUser> | ApplicationUser[]>(API_PATHS.USERS, {
-      query,
+      query: query as Record<string, string | number | boolean | undefined> | undefined,
       signal,
     });
   }
+
+  public getUserById(
+    userId: string,
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<ApplicationUser>> {
+    return this.request<ApplicationUser>(`${API_PATHS.USERS}/${encodeURIComponent(userId)}`, {
+      signal,
+    });
+  }
+
+  public adminUpdateUser(
+    userId: string,
+    payload: AdminUpdateUserRequest,
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<ApplicationUser>> {
+    return this.request<ApplicationUser>(`${API_PATHS.USERS}/${encodeURIComponent(userId)}`, {
+      method: 'PATCH',
+      body: payload,
+      signal,
+    });
+  }
+
+  public updateUserStatus(
+    userId: string,
+    payload: AdminUpdateUserStatusRequest,
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<ApplicationUser>> {
+    return this.request<ApplicationUser>(
+      `${API_PATHS.USERS}/${encodeURIComponent(userId)}/status`,
+      {
+        method: 'PATCH',
+        body: payload,
+        signal,
+      },
+    );
+  }
+
+  public assignUserRole(
+    userId: string,
+    roleId: string,
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<unknown>> {
+    return this.request<unknown>(`${API_PATHS.USERS}/${encodeURIComponent(userId)}/roles`, {
+      method: 'POST',
+      body: { roleId },
+      signal,
+    });
+  }
+
+  public revokeUserRole(
+    userId: string,
+    roleId: string,
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<unknown>> {
+    return this.request<unknown>(
+      `${API_PATHS.USERS}/${encodeURIComponent(userId)}/roles/${encodeURIComponent(roleId)}`,
+      {
+        method: 'DELETE',
+        signal,
+      },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Roles & Permissions Administration Endpoints
+  // ---------------------------------------------------------------------------
 
   public getRoles(
     query?: { page?: number; limit?: number },
@@ -289,6 +366,73 @@ export class ApiClient {
     });
   }
 
+  public getRoleById(
+    roleId: string,
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<BackendRoleDto>> {
+    return this.request<BackendRoleDto>(`${API_PATHS.ROLES}/${encodeURIComponent(roleId)}`, {
+      signal,
+    });
+  }
+
+  public createRole(
+    payload: CreateRoleRequest,
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<BackendRoleDto>> {
+    return this.request<BackendRoleDto>(API_PATHS.ROLES, {
+      method: 'POST',
+      body: payload,
+      signal,
+    });
+  }
+
+  public updateRole(
+    roleId: string,
+    payload: UpdateRoleRequest,
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<BackendRoleDto>> {
+    return this.request<BackendRoleDto>(`${API_PATHS.ROLES}/${encodeURIComponent(roleId)}`, {
+      method: 'PATCH',
+      body: payload,
+      signal,
+    });
+  }
+
+  public deleteRole(
+    roleId: string,
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<unknown>> {
+    return this.request<unknown>(`${API_PATHS.ROLES}/${encodeURIComponent(roleId)}`, {
+      method: 'DELETE',
+      signal,
+    });
+  }
+
+  public getRolePermissions(
+    roleId: string,
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<BackendPermissionDto[]>> {
+    return this.request<BackendPermissionDto[]>(
+      `${API_PATHS.ROLES}/${encodeURIComponent(roleId)}/permissions`,
+      { signal },
+    );
+  }
+
+  public updateRolePermissions(
+    roleId: string,
+    payload: UpdateRolePermissionsRequest,
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<unknown>> {
+    return this.request<unknown>(
+      `${API_PATHS.ROLES}/${encodeURIComponent(roleId)}/permissions`,
+      {
+        method: 'PUT',
+        body: payload,
+        signal,
+      },
+    );
+  }
+
   public getPermissions(
     query?: { page?: number; limit?: number },
     signal?: AbortSignal,
@@ -298,6 +442,88 @@ export class ApiClient {
     return this.request<PaginatedResponse<BackendPermissionDto> | BackendPermissionDto[]>(
       API_PATHS.PERMISSIONS,
       { query, signal },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Read-Only Audit Logs Endpoints
+  // ---------------------------------------------------------------------------
+
+  public getAuditLogs(
+    query?: AuditLogQuery,
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<PaginatedResponse<AuditLogDto> | AuditLogDto[]>> {
+    return this.request<PaginatedResponse<AuditLogDto> | AuditLogDto[]>(API_PATHS.AUDIT_LOGS, {
+      query: query as Record<string, string | number | boolean | undefined> | undefined,
+      signal,
+    });
+  }
+
+  public getAuditLogById(
+    auditLogId: string,
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<AuditLogDto>> {
+    return this.request<AuditLogDto>(`${API_PATHS.AUDIT_LOGS}/${encodeURIComponent(auditLogId)}`, {
+      signal,
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Typed Session Management Contracts (Pending Backend Endpoints — 404/501 Handled)
+  // ---------------------------------------------------------------------------
+
+  public getMySessions(
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<PaginatedResponse<ApplicationSessionDto> | ApplicationSessionDto[]>> {
+    return this.request<PaginatedResponse<ApplicationSessionDto> | ApplicationSessionDto[]>(
+      API_PATHS.CURRENT_USER_SESSIONS_PLACEHOLDER,
+      { signal },
+    );
+  }
+
+  public revokeMySession(
+    sessionId: string,
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<unknown>> {
+    return this.request<unknown>(
+      `${API_PATHS.CURRENT_USER_SESSIONS_PLACEHOLDER}/${encodeURIComponent(sessionId)}`,
+      {
+        method: 'DELETE',
+        signal,
+      },
+    );
+  }
+
+  public revokeOtherMySessions(signal?: AbortSignal): Promise<ApiSuccessResponse<unknown>> {
+    return this.request<unknown>(`${API_PATHS.CURRENT_USER_SESSIONS_PLACEHOLDER}/others`, {
+      method: 'DELETE',
+      signal,
+    });
+  }
+
+  public getAdminSessions(
+    query?: { page?: number; limit?: number; search?: string; status?: string; userId?: string },
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<PaginatedResponse<ApplicationSessionDto> | ApplicationSessionDto[]>> {
+    return this.request<PaginatedResponse<ApplicationSessionDto> | ApplicationSessionDto[]>(
+      API_PATHS.ADMIN_SESSIONS_PLACEHOLDER,
+      {
+        query,
+        signal,
+      },
+    );
+  }
+
+  public revokeAdminSession(
+    sessionId: string,
+    signal?: AbortSignal,
+  ): Promise<ApiSuccessResponse<unknown>> {
+    return this.request<unknown>(
+      `${API_PATHS.ADMIN_SESSIONS_PLACEHOLDER}/${encodeURIComponent(sessionId)}`,
+      {
+        method: 'DELETE',
+        signal,
+      },
     );
   }
 
