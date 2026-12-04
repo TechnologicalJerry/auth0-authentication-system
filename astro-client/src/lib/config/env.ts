@@ -6,6 +6,8 @@ import { envSchema, type PublicEnvConfig } from '../validation/env.schema';
  */
 export function parsePublicEnv(source: Record<string, unknown> = import.meta.env): PublicEnvConfig {
   const raw = {
+    PUBLIC_APP_ENV: source['PUBLIC_APP_ENV'] || undefined,
+    PUBLIC_SITE_URL: source['PUBLIC_SITE_URL'] || undefined,
     PUBLIC_AUTH0_DOMAIN: source['PUBLIC_AUTH0_DOMAIN'] || undefined,
     PUBLIC_AUTH0_CLIENT_ID: source['PUBLIC_AUTH0_CLIENT_ID'] || undefined,
     PUBLIC_AUTH0_AUDIENCE: source['PUBLIC_AUTH0_AUDIENCE'] || undefined,
