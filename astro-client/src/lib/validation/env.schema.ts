@@ -6,6 +6,14 @@ import { z } from 'zod';
  * are never exposed to client-side browser bundles.
  */
 export const envSchema = z.object({
+  PUBLIC_APP_ENV: z
+    .enum(['development', 'staging', 'production'])
+    .default('development'),
+  PUBLIC_SITE_URL: z
+    .string()
+    .trim()
+    .url('PUBLIC_SITE_URL must be a valid URL')
+    .default('http://localhost:4321'),
   PUBLIC_AUTH0_DOMAIN: z
     .string()
     .trim()
