@@ -12,8 +12,10 @@ export const appConfig = {
   app: {
     name: 'Auth0 Authentication System',
     shortName: 'Auth0 Astro',
-    version: '0.0.1',
-    phase: 3,
+    version: '1.0.0',
+    environment: publicEnv.PUBLIC_APP_ENV,
+    siteUrl: publicEnv.PUBLIC_SITE_URL.replace(/\/+$/, ''),
+    phase: 5,
   },
   auth0: {
     domain: publicEnv.PUBLIC_AUTH0_DOMAIN,
