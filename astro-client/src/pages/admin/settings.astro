@@ -1,0 +1,11 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<DashboardLayout
+  title={`System Settings — ${appConfig.app.name}`}
+  pageTitle="System & Auth0 Configuration"
+  pageDescription="Public client configuration, backend Auth0 connectivity check, and contract diagnostics."
+  activeView="admin-settings"
+/>
