@@ -1,0 +1,11 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<DashboardLayout
+  title={`Admin Overview — ${appConfig.app.name}`}
+  pageTitle="Administration Console"
+  pageDescription="Role-protected governance workspace backed by Auth0 RBAC and backend enforcement."
+  activeView="admin"
+/>
