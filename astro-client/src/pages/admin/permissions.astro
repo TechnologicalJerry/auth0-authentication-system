@@ -1,0 +1,11 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<DashboardLayout
+  title={`Permissions Matrix — ${appConfig.app.name}`}
+  pageTitle="Permissions Matrix Foundation"
+  pageDescription="Permission-gated view (`permissions:read`) listing backend granular permissions."
+  activeView="admin-permissions"
+/>
