@@ -1,0 +1,11 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<DashboardLayout
+  title={`Active Sessions — ${appConfig.app.name}`}
+  pageTitle="Active Application Sessions"
+  pageDescription="Review your active application sessions and distinguish Auth0 SSO state from backend session tracking."
+  activeView="account-sessions"
+/>
