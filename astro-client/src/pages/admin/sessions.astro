@@ -1,0 +1,11 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<DashboardLayout
+  title={`Admin Sessions — ${appConfig.app.name}`}
+  pageTitle="Fleet Session Management"
+  pageDescription="Administrative session inspection and revocation across application accounts."
+  activeView="admin-sessions"
+/>
