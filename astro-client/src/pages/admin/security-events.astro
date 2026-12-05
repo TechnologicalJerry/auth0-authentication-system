@@ -1,0 +1,11 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<DashboardLayout
+  title={`Security Events — ${appConfig.app.name}`}
+  pageTitle="Security Events Dashboard"
+  pageDescription="Monitor authentication failures, RBAC role/permission changes, and account suspensions."
+  activeView="admin-security-events"
+/>
