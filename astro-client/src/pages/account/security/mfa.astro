@@ -1,0 +1,11 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<DashboardLayout
+  title={`Multi-Factor Authentication — ${appConfig.app.name}`}
+  pageTitle="Multi-Factor Authentication (MFA)"
+  pageDescription="Enroll TOTP, Auth0 Guardian Push, SMS/Voice, or Email OTP factors and inspect enrolled devices."
+  activeView="account-mfa"
+/>
