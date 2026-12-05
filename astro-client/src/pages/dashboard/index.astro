@@ -1,77 +1,11 @@
 ---
 import DashboardLayout from '@/layouts/DashboardLayout.astro';
-import Card from '@/components/ui/Card.astro';
-import Badge from '@/components/ui/Badge.astro';
-import Button from '@/components/ui/Button.astro';
-import EmptyState from '@/components/common/EmptyState.astro';
-import LoadingIndicator from '@/components/ui/LoadingIndicator.astro';
-import { DASHBOARD_PLACEHOLDER_METRICS } from '@/features/dashboard/dashboard.types';
-import { APP_ROUTES } from '@/lib/constants/routes';
-import { API_ENDPOINTS } from '@/services/api/endpoints';
 import { appConfig } from '@/lib/config/app.config';
-
-const preparedEndpoints = [
-  { method: 'GET', path: API_ENDPOINTS.AUTH.ME, status: 'Contract Ready' },
-  { method: 'GET', path: API_ENDPOINTS.AUTH.PERMISSIONS, status: 'Placeholder Contract' },
-  { method: 'GET', path: API_ENDPOINTS.USERS.ME, status: 'Contract Ready' },
-  { method: 'PATCH', path: API_ENDPOINTS.USERS.UPDATE_ME, status: 'Contract Ready' },
-];
 ---
 
 <DashboardLayout
   title={`Dashboard — ${appConfig.app.name}`}
   pageTitle="Dashboard Overview"
-  pageDescription="Structural workspace layout prepared for Auth0 authentication and RBAC context hydration."
->
-  <div class="grid gap-4 sm:grid-cols-3">
-    {
-      DASHBOARD_PLACEHOLDER_METRICS.map((metric) => (
-        <Card>
-          <div class="flex items-start justify-between gap-2">
-            <span class="text-xs font-medium text-slate-500 dark:text-slate-400">
-              {metric.label}
-            </span>
-            <Badge variant="default">{metric.targetPhase}</Badge>
-          </div>
-          <p class="mt-2 text-lg font-semibold text-slate-900 dark:text-white">{metric.value}</p>
-          <p class="mt-1 text-xs text-slate-600 dark:text-slate-400">{metric.hint}</p>
-        </Card>
-      ))
-    }
-  </div>
-
-  <div class="grid gap-6 lg:grid-cols-2">
-    <Card
-      title="Prepared API Contracts"
-      description={`Base URL: ${appConfig.api.baseUrl}`}
-    >
-      <ul class="divide-y divide-slate-200 text-sm dark:divide-slate-800">
-        {
-          preparedEndpoints.map((ep) => (
-            <li class="flex items-center justify-between gap-3 py-2.5">
-              <div class="flex items-center gap-2.5 font-mono text-xs">
-                <Badge variant="primary">{ep.method}</Badge>
-                <span class="text-slate-800 dark:text-slate-200">{ep.path}</span>
-              </div>
-              <Badge variant={ep.status === 'Contract Ready' ? 'success' : 'warning'}>
-                {ep.status}
-              </Badge>
-            </li>
-          ))
-        }
-      </ul>
-    </Card>
-
-    <EmptyState
-      title="No Live Session Connected"
-      description="Protected route enforcement and Auth0 React SDK token retrieval will activate here in Phase 2."
-    >
-      <div class="flex flex-col items-center gap-3">
-        <LoadingIndicator size="sm" label="Awaiting Phase 2 SDK Integration" />
-        <Button href={APP_ROUTES.PROFILE} variant="outline" size="sm">
-          Inspect Profile Placeholder
-        </Button>
-      </div>
-    </EmptyState>
-  </div>
-</DashboardLayout>
+  pageDescription="Authentication-aware workspace connected to Auth0 Universal Login & in-memory token management."
+  activeView="dashboard"
+/>
