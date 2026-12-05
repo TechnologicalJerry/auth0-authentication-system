@@ -1,0 +1,38 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Container from '@/components/ui/Container.astro';
+import Card from '@/components/ui/Card.astro';
+import Button from '@/components/ui/Button.astro';
+import Badge from '@/components/ui/Badge.astro';
+import { APP_ROUTES } from '@/lib/constants/routes';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<BaseLayout title={`403 Forbidden — ${appConfig.app.name}`}>
+  <section class="flex min-h-[calc(100vh-10rem)] items-center py-16">
+    <Container class="flex justify-center">
+      <Card class="w-full max-w-lg text-center">
+        <div class="space-y-4 py-4">
+          <div class="flex justify-center">
+            <Badge variant="danger">HTTP 403 · Access Denied</Badge>
+          </div>
+          <h1 class="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+            Insufficient Permissions
+          </h1>
+          <p class="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+            You do not currently hold the required role or granular permission to view this
+            resource. Authorization boundaries are enforced by backend RBAC guards and reflected in
+            client route protection.
+          </p>
+          <div class="flex flex-wrap justify-center gap-3 pt-2">
+            <Button href={APP_ROUTES.DASHBOARD} variant="primary">Back to Dashboard</Button>
+            <Button href={APP_ROUTES.ACCOUNT_AUTHORIZATION} variant="outline">
+              Inspect Roles & Permissions
+            </Button>
+            <Button href={APP_ROUTES.HOME} variant="ghost">Return Home</Button>
+          </div>
+        </div>
+      </Card>
+    </Container>
+  </section>
+</BaseLayout>
