@@ -1,0 +1,11 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<DashboardLayout
+  title={`Connected Accounts — ${appConfig.app.name}`}
+  pageTitle="Connected Identity Providers"
+  pageDescription="Inspect your primary Auth0 identity and connected social or enterprise accounts."
+  activeView="account-connections"
+/>
