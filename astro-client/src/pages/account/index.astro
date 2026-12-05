@@ -1,0 +1,11 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<DashboardLayout
+  title={`Account Overview — ${appConfig.app.name}`}
+  pageTitle="Account Overview"
+  pageDescription="Manage your identity summary, personal profile, security controls, and preferences."
+  activeView="account"
+/>
