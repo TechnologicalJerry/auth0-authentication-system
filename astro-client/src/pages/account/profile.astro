@@ -1,0 +1,11 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<DashboardLayout
+  title={`Personal Profile — ${appConfig.app.name}`}
+  pageTitle="Personal Information"
+  pageDescription="Inspect Auth0 identity attributes and update your editable application profile."
+  activeView="account-profile"
+/>
