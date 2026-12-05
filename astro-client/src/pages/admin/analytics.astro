@@ -1,0 +1,11 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<DashboardLayout
+  title={`Authentication Analytics — ${appConfig.app.name}`}
+  pageTitle="Authentication & Directory Analytics"
+  pageDescription="Live user lifecycle metrics, RBAC distribution, and audit outcome trends."
+  activeView="admin-analytics"
+/>
