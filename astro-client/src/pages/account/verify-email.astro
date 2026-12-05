@@ -1,0 +1,11 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<DashboardLayout
+  title={`Email Verification — ${appConfig.app.name}`}
+  pageTitle="Email Verification"
+  pageDescription="Verify your email address, handle expired verification links, and refresh session claims."
+  activeView="account-verify-email"
+/>
