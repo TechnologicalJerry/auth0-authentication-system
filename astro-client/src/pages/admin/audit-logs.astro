@@ -1,0 +1,11 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<DashboardLayout
+  title={`Audit Logs — ${appConfig.app.name}`}
+  pageTitle="Audit Log Explorer"
+  pageDescription="Immutable read-only audit trail (`audit-logs:read`) synchronized from backend storage."
+  activeView="admin-audit-logs"
+/>
