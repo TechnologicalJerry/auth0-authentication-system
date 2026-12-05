@@ -1,0 +1,11 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<DashboardLayout
+  title={`Passkeys & WebAuthn — ${appConfig.app.name}`}
+  pageTitle="Passkeys & WebAuthn Credentials"
+  pageDescription="Register and manage platform or roaming WebAuthn passkeys backed by Auth0."
+  activeView="account-passkeys"
+/>
