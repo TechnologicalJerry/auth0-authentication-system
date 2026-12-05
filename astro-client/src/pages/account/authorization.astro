@@ -1,0 +1,11 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<DashboardLayout
+  title={`Roles & Permissions — ${appConfig.app.name}`}
+  pageTitle="Roles & Effective Permissions"
+  pageDescription="Inspect your backend RBAC roles, granular permissions, and Auth0 access token claims."
+  activeView="account-authorization"
+/>
