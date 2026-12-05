@@ -1,0 +1,11 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<DashboardLayout
+  title={`Users Directory — ${appConfig.app.name}`}
+  pageTitle="Users Directory Foundation"
+  pageDescription="Permission-gated view (`users:read`) for inspecting backend user records."
+  activeView="admin-users"
+/>
