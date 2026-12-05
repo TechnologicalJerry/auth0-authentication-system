@@ -1,0 +1,11 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<DashboardLayout
+  title={`Security Dashboard — ${appConfig.app.name}`}
+  pageTitle="Account Security"
+  pageDescription="Overview of MFA enrollment, passkeys, email verification, and authentication methods."
+  activeView="account-security"
+/>
