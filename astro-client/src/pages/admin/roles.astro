@@ -1,0 +1,11 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<DashboardLayout
+  title={`Roles Catalog — ${appConfig.app.name}`}
+  pageTitle="Roles Catalog Foundation"
+  pageDescription="Permission-gated view (`roles:read`) displaying configured backend RBAC roles."
+  activeView="admin-roles"
+/>
