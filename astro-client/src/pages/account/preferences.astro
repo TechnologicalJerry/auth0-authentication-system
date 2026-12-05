@@ -1,0 +1,11 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import { appConfig } from '@/lib/config/app.config';
+---
+
+<DashboardLayout
+  title={`Account Preferences — ${appConfig.app.name}`}
+  pageTitle="Account Preferences"
+  pageDescription="Configure theme, language, and security notification preferences."
+  activeView="account-preferences"
+/>
