@@ -26,7 +26,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
             <span class="text-sm font-bold tracking-tight sm:text-base">
               {{ env.appShortName }}
             </span>
-            <app-status-badge tone="primary">Phase 1</app-status-badge>
+            <app-status-badge tone="primary">Phase 2 · Auth0</app-status-badge>
           </a>
 
           <div class="flex items-center gap-3">
