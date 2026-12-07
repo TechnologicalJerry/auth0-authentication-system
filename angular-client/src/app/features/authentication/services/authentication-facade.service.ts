@@ -1,91 +1,63 @@
 import { Injectable, inject } from '@angular/core';
 import type { OAuthProviderType } from '../../../core/models/auth.model';
+import { AuthStateService } from '../../../core/services/auth-state.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { PlatformService } from '../../../core/services/platform.service';
-import type {
-  AuthFlowContract,
-  ForgotPasswordPayload,
-  LoginPayload,
-  RegisterPayload,
-  ResetPasswordPayload,
-} from '../models/auth-forms.model';
 
 /**
- * Clean authentication service boundary (Phase 1 Foundation).
- *
- * Phase 2 replaces placeholder notifications with full Auth0 Universal Login (PKCE),
- * callback handling, token lifecycle, and backend user provisioning.
+ * Feature facade delegating authentication actions to centralized AuthStateService.
+ * Contains zero duplicate auth state; reserves OAuth account linking & Passkeys for Phase 3.
  */
 @Injectable({ providedIn: 'root' })
-export class AuthenticationFacadeService implements AuthFlowContract {
+export class AuthenticationFacadeService {
+  private readonly authState = inject(AuthStateService);
   private readonly notifications = inject(NotificationService);
   private readonly platform = inject(PlatformService);
 
   public readonly supportsPasskeys = this.platform.supportsWebAuthn();
 
-  public initiateUniversalLogin(returnUrl?: string): void {
-    this.notifications.info(
-      'Auth0 Universal Login (Phase 2)',
-      returnUrl
-        ? `Universal Login boundary ready. Target redirect: ${returnUrl}.`
-        : 'Auth0 OAuth 2.0 Authorization Code + PKCE flow will be wired in Phase 2.',
-    );
+  public initiateUniversalLogin(returnUrl?: string, loginHint?: string): void {
+    this.authState.loginWithRedirect({ returnUrl, loginHint });
   }
 
-  public submitLoginFoundation(payload: LoginPayload): void {
-    this.notifications.info(
-      'Login Form Validated (Phase 1)',
-      `Login request prepared for ${payload.email}. Full Auth0 integration arrives in Phase 2.`,
-    );
+  public initiateUniversalSignup(returnUrl?: string, loginHint?: string): void {
+    this.authState.signupWithRedirect({ returnUrl, loginHint });
   }
 
-  public submitRegistrationFoundation(payload: RegisterPayload): void {
-    this.notifications.info(
-      'Registration Form Validated (Phase 1)',
-      `Registration boundary prepared for ${payload.email}.`,
-    );
+  public requestPasswordReset(email: string) {
+    return this.authState.requestPasswordReset(email);
   }
 
-  public requestPasswordResetFoundation(payload: ForgotPasswordPayload): void {
-    this.notifications.info(
-      'Password Recovery Boundary (Phase 1)',
-      `Recovery contract prepared for ${payload.email}.`,
-    );
+  public resendEmailVerification() {
+    return this.authState.resendVerificationEmail();
   }
 
-  public submitPasswordResetFoundation(_payload: ResetPasswordPayload): void {
-    this.notifications.info(
-      'Password Reset Boundary (Phase 1)',
-      'Password update contract will connect to Auth0 / backend recovery flow in Phase 2.',
-    );
+  public refreshVerificationStatus() {
+    return this.authState.refreshSessionClaims();
   }
 
-  public resendEmailVerificationFoundation(): void {
-    this.notifications.info(
-      'Verification Resend Boundary (Phase 1)',
-      'Email verification dispatch contract will connect cleanly in Phase 2/3.',
-    );
-  }
-
-  public initiateOAuthFoundation(provider: OAuthProviderType): void {
-    this.notifications.info(
-      `OAuth Provider Boundary (${provider.toUpperCase()})`,
-      `Federated login via ${provider} will delegate through Auth0 Universal Login in Phase 2/3.`,
-    );
+  public initiateOAuthRedirect(provider: OAuthProviderType): void {
+    const connectionMap: Record<OAuthProviderType, string> = {
+      google: 'google-oauth2',
+      github: 'github',
+      microsoft: 'windowslive',
+      apple: 'apple',
+    };
+    this.authState.loginWithRedirect({ connection: connectionMap[provider] });
   }
 
   public initiatePasskeyFoundation(): void {
     if (!this.platform.supportsWebAuthn()) {
       this.notifications.warning(
         'WebAuthn Unsupported',
-        'Current runtime or SSR context does not expose PublicKeyCredential.',
+        'Current browser or SSR runtime does not expose PublicKeyCredential.',
       );
       return;
     }
 
     this.notifications.info(
-      'Passkey Foundation Ready',
-      'WebAuthn / FIDO2 passkey authentication integrates in Phase 3.',
+      'Passkey Support (Phase 3)',
+      'In-app WebAuthn / FIDO2 passkey ceremonies will be connected in Phase 3; use Universal Login for now.',
     );
   }
 }
